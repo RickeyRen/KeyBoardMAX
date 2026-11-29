@@ -79,14 +79,30 @@ final class KeyboardStore {
         return try await Task.detached(priority: .userInitiated) { try body(d) }.value
     }
 
-    private func run(_ what: String, _ body: () async throws -> Void) async {
+    /// 执行一个写入操作：忙碌状态、成功提示、错误提示都在这里统一处理。
+    @discardableResult
+    private func run(_ what: String, success: String? = "已保存到键盘", _ body: () async throws -> Void) async -> Bool {
         busy = true
         defer { busy = false }
         do {
             try await body()
             lastError = nil
+            if let success { showToast(success) }
+            return true
         } catch {
             lastError = "\(what)失败：\(error.localizedDescription)"
+            return false
+        }
+    }
+
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+
+    func showToast(_ text: String) {
+        toast = text
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(for: .seconds(1.8))
+            if !Task.isCancelled { toast = nil }
         }
     }
 
@@ -127,7 +143,8 @@ final class KeyboardStore {
     // MARK: 写入
 
     func switchProfile(_ p: UInt8) async {
-        await run("切换配置档") {
+        guard p != profile else { return }
+        await run("切换配置档", success: "已切换到\(profileName(p))") {
             let pkt = Proto.packet([Proto.Cmd.setProfile.rawValue, p], checksum: .bit7)
             try await io { try $0.write(pkt, postDelay: 300) }
             profile = p
@@ -213,6 +230,66 @@ final class KeyboardStore {
             }
             matrix = back
         }
+    }
+
+    // MARK: 配置档名称（只存在本机）
+
+    func profileName(_ p: UInt8) -> String {
+        let saved = UserDefaults.standard.string(forKey: "profileName\(p)") ?? ""
+        return saved.isEmpty ? "配置档 \(p + 1)" : saved
+    }
+
+    func renameProfile(_ p: UInt8, to name: String) {
+        UserDefaults.standard.set(name.trimmingCharacters(in: .whitespaces), forKey: "profileName\(p)")
+        profileNamesVersion += 1
+    }
+
+    /// 改名后让界面刷新
+    var profileNamesVersion = 0
+
+    // MARK: 备份 / 恢复
+
+    var isConnected: Bool { status == .ready }
+
+    func makeBackup() async -> KeyboardBackup? {
+        var result: KeyboardBackup?
+        await run("备份配置", success: nil) {
+            var profiles: [KeyboardBackup.Profile] = []
+            for p in 0..<Self.profileCount {
+                let rr = try await io { try $0.query(Proto.query(.getReportRate, [p])) }
+                let op = try await io { try $0.query(Proto.query(.getKBOption, [p])) }
+                let m = try await io { try $0.readMatrix(profile: p) }
+                profiles.append(.init(index: Int(p), name: profileName(p),
+                                      reportRate: Proto.reportRates.first { $0.code == rr[2] }?.hz ?? 1000,
+                                      options: KBOptions.decode(op), matrix: m))
+            }
+            result = KeyboardBackup(deviceID: deviceID ?? 0, firmware: Int(firmware ?? 0), date: .now,
+                                    profiles: profiles, light: light, sideLight: sideLight,
+                                    debounce: debounce, sleep: sleep)
+        }
+        return result
+    }
+
+    func restore(_ b: KeyboardBackup) async {
+        let current = profile
+        await run("恢复配置", success: "配置已恢复") {
+            for prof in b.profiles where prof.index < Int(Self.profileCount) {
+                let p = UInt8(prof.index)
+                guard let code = Proto.reportRates.first(where: { $0.hz == prof.reportRate })?.code else { continue }
+                try await io { try $0.write(Proto.packet([Proto.Cmd.setReportRate.rawValue, p, code], checksum: .bit7), postDelay: 500) }
+                try await io { try $0.write(prof.options.encode(profile: p)) }
+                if prof.matrix.count >= 504 {
+                    try await io { try $0.writeMatrix(profile: p, matrix: prof.matrix) }
+                }
+                renameProfile(p, to: prof.name == "配置档 \(p + 1)" ? "" : prof.name)
+            }
+            try await io { try $0.write(b.light.encode(side: false)) }
+            try await io { try $0.write(b.sideLight.encode(side: true)) }
+            try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, b.debounce], checksum: .bit7)) }
+            try await io { try $0.write(b.sleep.encode()) }
+            profile = current
+        }
+        await reloadAll()
     }
 
     func factoryReset() async {

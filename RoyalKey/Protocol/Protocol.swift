@@ -119,7 +119,7 @@ struct LightMode: Identifiable, Hashable, Sendable {
     static func find(_ id: UInt8) -> LightMode? { all.first { $0.id == id } }
 }
 
-struct RGB: Hashable, Sendable {
+struct RGB: Hashable, Sendable, Codable {
     var r: UInt8, g: UInt8, b: UInt8
     static let white = RGB(r: 255, g: 255, b: 255)
     /// 原厂 YC200Common 的预设色（选项字节低 4 位为 0–6 时使用）
@@ -131,7 +131,7 @@ struct RGB: Hashable, Sendable {
     }
 }
 
-struct LightSetting: Hashable, Sendable {
+struct LightSetting: Hashable, Sendable, Codable {
     static let maxSpeed: UInt8 = 4
     static let maxBrightness: UInt8 = 4
     static let colorful: UInt8 = 8   // 炫彩（彩虹）
@@ -180,7 +180,7 @@ struct LightSetting: Hashable, Sendable {
 
 // MARK: - 键盘选项
 
-struct KBOptions: Hashable, Sendable {
+struct KBOptions: Hashable, Sendable, Codable {
     var raw2: UInt8 = 0
     var raw3: UInt8 = 0
     var raw4: UInt8 = 0
@@ -211,7 +211,7 @@ struct KBOptions: Hashable, Sendable {
 
 // MARK: - 休眠
 
-struct SleepTimes: Hashable, Sendable {
+struct SleepTimes: Hashable, Sendable, Codable {
     /// 单位：秒。0 表示不休眠（仅浅睡眠）
     var bluetooth: Int = 120
     var wireless: Int = 120

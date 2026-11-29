@@ -2,194 +2,328 @@ import SwiftUI
 
 struct KeymapView: View {
     @Environment(KeyboardStore.self) private var store
-    @State private var selected: KeyboardLayout.Key?
+    @State private var selectedIndex: Int?
     @State private var confirmReset = false
 
+    private var selectedKey: KeyboardLayout.Key? { selectedIndex.map { store.layout.keys[$0] } }
+    private var selectedSlot: Int? { selectedKey.flatMap { store.layout.slot(for: $0) } }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("点一个键，选择它要变成什么。改动会立刻写进当前配置档。")
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("恢复全部默认键位…") { confirmReset = true }
-                    .disabled(store.busy)
+        VStack(spacing: 18) {
+            PreviewStage {
+                KeyboardView(layout: store.layout, decoration: decoration) { i, k in
+                    guard store.layout.slot(for: k) != nil else { return }
+                    selectedIndex = selectedIndex == i ? nil : i
+                }
             }
 
-            KeyboardCanvas(selected: $selected)
-                .aspectRatio(store.layout.width / store.layout.height, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-
-            HStack(spacing: 16) {
-                legend(color: Color.accentColor.opacity(0.25), "已改键")
-                legend(color: Color.secondary.opacity(0.12), "默认")
-                legend(color: Color.red.opacity(0.18), "禁用")
+            Group {
+                if let key = selectedKey, let slot = selectedSlot {
+                    KeyInspector(key: key, slot: slot) { selectedIndex = nil }
+                        .id(slot)
+                } else {
+                    RemapSummary(confirmReset: $confirmReset) { selectedIndex = $0 }
+                }
             }
-            .font(.caption)
-            Spacer()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(.separator.opacity(0.6)))
+            .overlay {
+                if store.busy {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14).fill(.ultraThinMaterial)
+                        VStack(spacing: 10) {
+                            ProgressView()
+                            Text("正在写入键盘…").foregroundStyle(.secondary)
+                        }
+                    }
+                    .transition(.opacity)
+                }
+            }
         }
         .padding(24)
-        .navigationTitle("改键")
-        .sheet(item: $selected) { key in
-            if let slot = store.layout.slot(for: key) {
-                KeyPicker(key: key, slot: slot) { selected = nil }
-            }
-        }
-        .confirmationDialog("把配置档 \(store.profile + 1) 的所有键恢复成默认？", isPresented: $confirmReset) {
-            Button("恢复默认", role: .destructive) { Task { await store.resetAllKeys() } }
+        .onKeyPress(.escape) { selectedIndex = nil; return .handled }
+        .confirmationDialog("把「\(store.profileName(store.profile))」的所有键恢复成默认？", isPresented: $confirmReset) {
+            Button("全部恢复默认", role: .destructive) { Task { await store.resetAllKeys() } }
+        } message: {
+            Text("只影响当前配置档。")
         }
     }
 
-    private func legend(color: Color, _ text: String) -> some View {
-        HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 14, height: 14)
-            Text(text).foregroundStyle(.secondary)
-        }
+    private func decoration(_ i: Int, _ k: KeyboardLayout.Key) -> KeyDecoration {
+        guard let slot = store.layout.slot(for: k) else { return KeyDecoration(dimmed: true) }
+        if selectedIndex == i { return KeyDecoration(highlight: .selected, sublabel: store.isRemapped(slot: slot) ? store.action(slot: slot).shortLabel : nil) }
+        let a = store.action(slot: slot)
+        if a == .disabled { return KeyDecoration(highlight: .disabled, sublabel: "禁用") }
+        if store.isRemapped(slot: slot) { return KeyDecoration(highlight: .remapped, sublabel: a.shortLabel) }
+        return KeyDecoration()
     }
 }
 
-private struct KeyboardCanvas: View {
+// MARK: - 没选中键时：已改键列表
+
+private struct RemapSummary: View {
     @Environment(KeyboardStore.self) private var store
-    @Binding var selected: KeyboardLayout.Key?
+    @Binding var confirmReset: Bool
+    let select: (Int) -> Void
+
+    private var remapped: [(index: Int, key: KeyboardLayout.Key, slot: Int)] {
+        store.layout.keys.enumerated().compactMap { i, k in
+            guard let s = store.layout.slot(for: k), store.isRemapped(slot: s) else { return nil }
+            return (i, k, s)
+        }
+    }
 
     var body: some View {
-        GeometryReader { geo in
-            let scale = geo.size.width / store.layout.width
-            ZStack(alignment: .topLeading) {
-                ForEach(store.layout.keys) { key in
-                    let slot = store.layout.slot(for: key)
-                    KeyCap(key: key, slot: slot, isSelected: selected?.id == key.id)
-                        .frame(width: key.w * scale, height: key.h * scale)
-                        .offset(x: key.x * scale, y: key.y * scale)
-                        .onTapGesture { if slot != nil, !store.busy { selected = key } }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                SectionTitle("「\(store.profileName(store.profile))」的改键", detail: remapped.isEmpty ? "全部是默认键位" : "已改 \(remapped.count) 个键")
+                Button("全部恢复默认…") { confirmReset = true }
+                    .disabled(remapped.isEmpty || store.busy)
+            }
+            if remapped.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "hand.point.up.left").font(.system(size: 30)).foregroundStyle(.tertiary)
+                    Text("点上面键盘上的任意一个键，就能把它改成别的按键、组合键、多媒体键或鼠标键。")
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text("改动会立刻写进键盘，换电脑也有效。").font(.caption).foregroundStyle(.tertiary)
                 }
-            }
-        }
-    }
-}
-
-private struct KeyCap: View {
-    @Environment(KeyboardStore.self) private var store
-    let key: KeyboardLayout.Key
-    let slot: Int?
-    let isSelected: Bool
-
-    var body: some View {
-        let action = slot.map { store.action(slot: $0) }
-        let remapped = slot.map { store.isRemapped(slot: $0) } ?? false
-        let disabled = action == .disabled
-        RoundedRectangle(cornerRadius: 5)
-            .fill(disabled ? Color.red.opacity(0.18) : remapped ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12))
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(isSelected ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: isSelected ? 2 : 0.5))
-            .overlay {
-                VStack(spacing: 1) {
-                    Text(key.displayName)
-                        .font(.system(size: 10, weight: .medium))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.5)
-                    if remapped, let action {
-                        Text(action.label)
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(disabled ? Color.red : Color.accentColor)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], spacing: 10) {
+                        ForEach(remapped, id: \.slot) { item in
+                            RemapRow(key: item.key, action: store.action(slot: item.slot)) {
+                                select(item.index)
+                            } onReset: {
+                                Task { await store.remap(slot: item.slot, to: store.layout.defaultAction(slot: item.slot)) }
+                            }
+                        }
                     }
                 }
-                .padding(2)
             }
-            .opacity(slot == nil ? 0.4 : 1)
-            .help(slot == nil ? "\(key.displayName) 是硬件功能键，不能改" : "\(key.displayName)\(remapped ? " → \(action?.label ?? "")" : "")")
-            .contentShape(Rectangle())
+        }
+        .padding(18)
     }
 }
 
-private struct KeyPicker: View {
-    enum Tab: String, CaseIterable { case key = "按键", combo = "组合键", media = "多媒体", mouse = "鼠标" }
+private struct RemapRow: View {
+    let key: KeyboardLayout.Key
+    let action: KeyAction
+    let onSelect: () -> Void
+    let onReset: () -> Void
 
+    var body: some View {
+        HStack(spacing: 10) {
+            KeyChip(text: key.displayName)
+            Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary)
+            KeyChip(text: action.label, accent: action != .disabled, danger: action == .disabled)
+            Spacer()
+            Button(action: onReset) { Image(systemName: "arrow.uturn.backward") }
+                .buttonStyle(.borderless).help("恢复这个键的默认功能")
+        }
+        .padding(10)
+        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onSelect)
+    }
+}
+
+struct KeyChip: View {
+    let text: String
+    var accent = false
+    var danger = false
+    var large = false
+    var body: some View {
+        Text(text)
+            .font(large ? .title3.weight(.semibold) : .callout.weight(.medium))
+            .lineLimit(1)
+            .padding(.horizontal, large ? 14 : 8).padding(.vertical, large ? 8 : 4)
+            .foregroundStyle(accent || danger ? Color.white : Color.primary)
+            .background(
+                RoundedRectangle(cornerRadius: large ? 9 : 6)
+                    .fill(danger ? AnyShapeStyle(Color.red.gradient) : accent ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(Color.secondary.opacity(0.18)))
+            )
+    }
+}
+
+// MARK: - 选中键时：检查器
+
+private struct KeyInspector: View {
     @Environment(KeyboardStore.self) private var store
     let key: KeyboardLayout.Key
     let slot: Int
-    let done: () -> Void
+    let close: () -> Void
 
-    @State private var tab: Tab = .key
-    @State private var modifier: UInt8 = 0xE0
+    @State private var category: ActionCatalog.Category = .common
+    @State private var search = ""
+    @State private var comboMod: UInt8 = 0xE0
     @State private var comboKey: UInt8 = 0x06
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("「\(key.displayName)」改成").font(.headline)
-                Spacer()
-                Text("现在：\(store.action(slot: slot).label)").foregroundStyle(.secondary)
-            }
-            Picker("", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
-                .pickerStyle(.segmented).labelsHidden()
+    private var current: KeyAction { store.action(slot: slot) }
+    private var defaultAction: KeyAction { store.layout.defaultAction(slot: slot) }
 
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            HStack(spacing: 10) {
+                Picker("", selection: $category) {
+                    ForEach(ActionCatalog.Category.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                .fixedSize()
+                .disabled(!search.isEmpty)
+                .opacity(search.isEmpty ? 1 : 0.4)
+                Spacer(minLength: 0)
+            }
             ScrollView {
-                switch tab {
-                case .key:
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(HIDKeys.groups, id: \.title) { g in
-                            Text(g.title).font(.subheadline).foregroundStyle(.secondary)
-                            grid(g.codes.map { (HIDKeys.name($0), KeyAction.plain($0)) })
+                if search.isEmpty && category == .combo {
+                    comboBuilder
+                }
+                let items = search.isEmpty ? ActionCatalog.items(in: category) : ActionCatalog.search(search)
+                if items.isEmpty {
+                    Text("没有找到“\(search)”").foregroundStyle(.secondary).padding(.top, 20)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], alignment: .leading, spacing: 8) {
+                        ForEach(items) { item in
+                            ActionButton(title: item.name, selected: item.action == current) { apply(item.action) }
                         }
                     }
-                case .combo:
-                    VStack(alignment: .leading, spacing: 12) {
-                        Picker("修饰键", selection: $modifier) {
-                            ForEach(HIDKeys.modifiers.dropFirst(), id: \.code) { Text($0.name).tag($0.code) }
-                        }
-                        Picker("按键", selection: $comboKey) {
-                            ForEach(HIDKeys.groups.flatMap(\.codes).filter { $0 < 0xE0 }, id: \.self) { Text(HIDKeys.name($0)).tag($0) }
-                        }
-                        Button("设为 \(KeyAction.key(modifier: modifier, code: comboKey, code2: 0).label)") {
-                            apply(.key(modifier: modifier, code: comboKey, code2: 0))
-                        }
-                        .buttonStyle(.borderedProminent)
-                        Divider()
-                        Text("常用组合").font(.subheadline).foregroundStyle(.secondary)
-                        grid(SpecialKeys.shortcuts.map { ($0.name, $0.action) })
-                    }
-                case .media:
-                    grid(SpecialKeys.media.map { ($0.name, $0.action) })
-                case .mouse:
-                    grid(SpecialKeys.mouse.map { ($0.name, $0.action) })
+                    .padding(.vertical, 2)
                 }
             }
-            .frame(height: 300)
-
-            HStack {
-                Button("禁用这个键", role: .destructive) { apply(.disabled) }
-                Spacer()
-                Button("恢复默认") { apply(store.layout.defaultAction(slot: slot)) }
-                Button("取消") { done() }.keyboardShortcut(.cancelAction)
-            }
         }
-        .padding()
-        .frame(width: 460)
-        .disabled(store.busy)
-        .overlay { if store.busy { ProgressView("正在写入…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)) } }
+        .padding(18)
     }
 
-    private func grid(_ items: [(String, KeyAction)]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], alignment: .leading, spacing: 6) {
-            ForEach(items, id: \.0) { item in
-                Button(item.0) { apply(item.1) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .tint(store.action(slot: slot) == item.1 ? .accentColor : nil)
+    private var header: some View {
+        HStack(spacing: 12) {
+            KeyChip(text: key.displayName, large: true)
+            Image(systemName: "arrow.right").foregroundStyle(.secondary)
+            KeyChip(text: current.label, accent: current != defaultAction && current != .disabled, danger: current == .disabled, large: true)
+            if current != defaultAction {
+                Text("已改").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
             }
+            Spacer(minLength: 8)
+            TextField("搜索按键或功能", text: $search)
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 120, maxWidth: 170)
+            Button("禁用", role: .destructive) { apply(.disabled) }
+                .disabled(current == .disabled)
+            Button("恢复默认") { apply(defaultAction) }
+                .disabled(current == defaultAction)
+            Button { close() } label: { Image(systemName: "xmark.circle.fill").font(.title3) }
+                .buttonStyle(.borderless).foregroundStyle(.secondary).help("关闭（Esc）")
         }
+    }
+
+    private var comboBuilder: some View {
+        HStack(spacing: 10) {
+            Text("自定义组合").font(.subheadline.weight(.medium))
+            Picker("", selection: $comboMod) {
+                ForEach(HIDKeys.modifiers.dropFirst(), id: \.code) { Text($0.name).tag($0.code) }
+            }
+            .labelsHidden().frame(width: 120)
+            Text("+")
+            Picker("", selection: $comboKey) {
+                ForEach(HIDKeys.groups.flatMap(\.codes).filter { $0 < 0xE0 }, id: \.self) { Text(HIDKeys.name($0)).tag($0) }
+            }
+            .labelsHidden().frame(width: 130)
+            Button("设定") { apply(.key(modifier: comboMod, code: comboKey, code2: 0)) }
+                .buttonStyle(.borderedProminent)
+            Spacer()
+        }
+        .padding(12)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .padding(.bottom, 8)
     }
 
     private func apply(_ a: KeyAction) {
-        Task {
-            await store.remap(slot: slot, to: a)
-            if store.lastError == nil { done() }
-        }
+        guard a != current else { return }
+        Task { await store.remap(slot: slot, to: a) }
     }
 }
 
-extension KeyboardLayout.Key: Hashable {
-    static func == (l: Self, r: Self) -> Bool { l.id == r.id }
-    func hash(into h: inout Hasher) { h.combine(id) }
+private struct ActionButton: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.callout)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .padding(.horizontal, 6)
+                .foregroundStyle(selected ? Color.white : Color.primary)
+                .background(RoundedRectangle(cornerRadius: 7).fill(selected ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(Color.secondary.opacity(hover ? 0.2 : 0.1))))
+                .contentShape(RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+// MARK: - 可选功能目录
+
+enum ActionCatalog {
+    enum Category: String, CaseIterable, Identifiable {
+        case common = "常用"
+        case letters = "字母数字"
+        case function = "功能键"
+        case navigation = "编辑导航"
+        case modifiers = "修饰键"
+        case numpad = "小键盘"
+        case media = "多媒体"
+        case mouse = "鼠标"
+        case combo = "组合键"
+        var id: Self { self }
+    }
+
+    struct Item: Identifiable {
+        let name: String
+        let action: KeyAction
+        var id: String { name + action.bytes.map(String.init).joined(separator: ",") }
+    }
+
+    private static func keys(_ codes: [UInt8]) -> [Item] { codes.map { Item(name: HIDKeys.name($0), action: .plain($0)) } }
+    private static func special(_ list: [SpecialKey]) -> [Item] { list.map { Item(name: $0.name, action: $0.action) } }
+
+    static func items(in c: Category) -> [Item] {
+        switch c {
+        case .common:
+            keys([0x29, 0x39, 0x2B, 0x2A, 0x4C, 0x49, 0x28, 0x2C, 0xE0, 0xE2, 0xE3, 0xE1, 0x65])
+                + special([SpecialKeys.media[0], SpecialKeys.media[4], SpecialKeys.media[5], SpecialKeys.media[6]])
+                + special(Array(SpecialKeys.shortcuts.prefix(4)))
+        case .letters: keys(HIDKeys.groups[0].codes + HIDKeys.groups[1].codes)
+        case .function: keys(HIDKeys.groups[2].codes)
+        case .navigation: keys(HIDKeys.groups[3].codes)
+        case .modifiers: keys(HIDKeys.groups[4].codes)
+        case .numpad: keys(HIDKeys.groups[5].codes)
+        case .media: special(SpecialKeys.media)
+        case .mouse: special(SpecialKeys.mouse)
+        case .combo: special(SpecialKeys.shortcuts)
+        }
+    }
+
+    static func search(_ q: String) -> [Item] {
+        let q = q.lowercased().trimmingCharacters(in: .whitespaces)
+        var seen = Set<String>()
+        return Category.allCases.flatMap { items(in: $0) }
+            .filter { $0.name.lowercased().contains(q) }
+            .filter { seen.insert($0.id).inserted }
+    }
+}
+
+extension KeyAction {
+    /// 印在键帽上的短名字
+    var shortLabel: String {
+        var s = label
+            .replacingOccurrences(of: "小键盘 ", with: "K")
+            .replacingOccurrences(of: "左 ", with: "")
+            .replacingOccurrences(of: "右 ", with: "R")
+        if s.count > 7 { s = String(s.prefix(6)) + "…" }
+        return s
+    }
 }

@@ -1,117 +1,404 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main
 struct RoyalKeyApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var store = KeyboardStore()
+    @State private var router = Router()
 
     var body: some Scene {
-        WindowGroup("御斧键盘") {
+        // 单窗口：所有窗口都对应同一把键盘，多开没有意义
+        Window("御斧键盘", id: "main") {
             ContentView()
                 .environment(store)
-                .frame(minWidth: 980, minHeight: 640)
+                .environment(router)
+                .frame(minWidth: 1040, minHeight: 700)
         }
         .windowResizability(.contentMinSize)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .commands { AppCommands(store: store, router: router) }
     }
+}
+
+/// 页面切换和弹窗状态，菜单命令也要能改
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+@MainActor
+@Observable
+final class Router {
+    var page: Page = .lighting
+    var exporting: BackupDocument?
+    var importing = false
+    var pendingRestore: KeyboardBackup?
 }
 
 enum Page: String, CaseIterable, Identifiable {
     case overview = "概览"
     case lighting = "灯光"
     case keys = "改键"
-    case settings = "键盘设置"
+    case keyTest = "按键测试"
+    case settings = "设置"
     var id: Self { self }
 
     var icon: String {
         switch self {
-        case .overview: "keyboard"
-        case .lighting: "lightbulb.max"
-        case .keys: "keyboard.badge.ellipsis"
-        case .settings: "gearshape"
+        case .overview: "square.grid.2x2"
+        case .lighting: "sparkles"
+        case .keys: "keyboard"
+        case .keyTest: "hand.tap"
+        case .settings: "slider.horizontal.3"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .overview: "设备状态和当前配置"
+        case .lighting: "主灯效和侧灯"
+        case .keys: "把任意键改成别的功能"
+        case .keyTest: "检查每个键是否正常"
+        case .settings: "按键选项、回报率、休眠"
         }
     }
 }
 
 struct ContentView: View {
     @Environment(KeyboardStore.self) private var store
-    @State private var section: Page = .lighting
+    @Environment(Router.self) private var router
 
     var body: some View {
+        @Bindable var router = router
         NavigationSplitView {
-            List(Page.allCases, selection: $section) { s in
-                Label(s.rawValue, systemImage: s.icon).tag(s)
-            }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 180)
+            Sidebar()
+                .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 280)
         } detail: {
-            Group {
+            ZStack {
                 switch store.status {
-                case .searching:
-                    ContentUnavailableView("没有找到键盘", systemImage: "cable.connector",
-                                           description: Text("请用 USB 线连接 ROYALAXE Y98。\n2.4G 和蓝牙模式暂不支持配置。"))
-                case .loading:
-                    ProgressView("正在读取键盘设置…")
-                case let .failed(msg):
-                    ContentUnavailableView {
-                        Label("读取失败", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(msg)
-                    } actions: {
-                        Button("重试") { Task { await store.reloadAll() } }
-                    }
+                case .searching: SearchingView()
+                case .loading: LoadingView()
+                case let .failed(msg): FailedView(message: msg)
                 case .ready:
-                    switch section {
-                    case .overview: OverviewView()
-                    case .lighting: LightingView()
-                    case .keys: KeymapView()
-                    case .settings: SettingsView()
+                    Group {
+                        switch router.page {
+                        case .overview: OverviewView()
+                        case .lighting: LightingView()
+                        case .keys: KeymapView()
+                        case .keyTest: KeyTestView()
+                        case .settings: SettingsView()
+                        }
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.18), value: router.page)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .navigationTitle(router.page.rawValue)
+            .navigationSubtitle(store.isConnected ? router.page.subtitle : "")
+            .toolbar { MainToolbar() }
+            .overlay(alignment: .bottom) { StatusOverlay() }
+        }
+        .fileExporter(isPresented: Binding(get: { router.exporting != nil }, set: { if !$0 { router.exporting = nil } }),
+                      document: router.exporting, contentType: .json,
+                      defaultFilename: "御斧Y98配置-\(Date.now.formatted(.iso8601.year().month().day()))") { result in
+            if case .success = result { store.showToast("配置已备份") }
+            router.exporting = nil
+        }
+        .fileImporter(isPresented: $router.importing, allowedContentTypes: [.json]) { result in
+            do {
+                let url = try result.get()
+                let ok = url.startAccessingSecurityScopedResource()
+                defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                router.pendingRestore = try KeyboardBackup.decode(Data(contentsOf: url))
+            } catch {
+                store.lastError = "读取备份文件失败：\(error.localizedDescription)"
+            }
+        }
+        .confirmationDialog("用这个备份覆盖键盘上的设置？", isPresented: Binding(
+            get: { router.pendingRestore != nil }, set: { if !$0 { router.pendingRestore = nil } }
+        ), presenting: router.pendingRestore) { b in
+            Button("恢复") { Task { await store.restore(b) } }
+            Button("取消", role: .cancel) {}
+        } message: { b in
+            Text("备份时间：\(b.date.formatted(date: .abbreviated, time: .shortened))\n会覆盖 \(b.profiles.count) 个配置档的改键、回报率、按键选项，以及灯光和休眠设置。")
+        }
+    }
+}
+
+// MARK: - 侧栏
+
+private struct Sidebar: View {
+    @Environment(KeyboardStore.self) private var store
+    @Environment(Router.self) private var router
+    @State private var renaming: UInt8?
+    @State private var newName = ""
+
+    var body: some View {
+        @Bindable var router = router
+        List(selection: Binding(get: { router.page }, set: { if let p = $0 { router.page = p } })) {
+            DeviceCard()
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 10, trailing: 4))
+                .selectionDisabled()
+
+            Section("功能") {
+                ForEach(Page.allCases) { p in
+                    Label(p.rawValue, systemImage: p.icon).tag(p)
+                }
+            }
+
+            if store.isConnected {
+                Section("配置档") {
+                    let _ = store.profileNamesVersion
+                    ForEach(0..<KeyboardStore.profileCount, id: \.self) { p in
+                        ProfileRow(index: p, name: store.profileName(p), active: store.profile == p) {
+                            Task { await store.switchProfile(p) }
+                        } onRename: {
+                            newName = store.profileName(p)
+                            renaming = p
+                        }
+                        .selectionDisabled()
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .toolbar { MainToolbar() }
-            .overlay(alignment: .bottom) { ErrorBanner() }
+        }
+        .listStyle(.sidebar)
+        .alert("重命名配置档", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("名称", text: $newName)
+            Button("保存") { if let r = renaming { store.renameProfile(r, to: newName) } }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("名称只保存在这台 Mac 上，用来区分不同用途（比如“办公”“游戏”）。")
         }
     }
 }
 
-private struct MainToolbar: ToolbarContent {
-    @Environment(KeyboardStore.self) private var store
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            if store.busy { ProgressView().controlSize(.small) }
-        }
-        ToolbarItem {
-            Picker("配置档", selection: Binding(
-                get: { store.profile },
-                set: { p in Task { await store.switchProfile(p) } }
-            )) {
-                ForEach(0..<KeyboardStore.profileCount, id: \.self) { Text("配置档 \($0 + 1)").tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .disabled(store.status != .ready || store.busy)
-            .help("键盘里保存了 \(KeyboardStore.profileCount) 套独立的设置")
-        }
-        ToolbarItem {
-            Button { Task { await store.reloadAll() } } label: { Label("重新读取", systemImage: "arrow.clockwise") }
-                .disabled(store.busy)
-        }
-    }
-}
-
-private struct ErrorBanner: View {
+private struct DeviceCard: View {
     @Environment(KeyboardStore.self) private var store
 
     var body: some View {
-        if let err = store.lastError {
-            HStack {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                Text(err)
-                Spacer()
-                Button("关闭") { store.lastError = nil }.buttonStyle(.borderless)
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(LinearGradient(colors: [Color(white: 0.28), Color(white: 0.14)], startPoint: .top, endPoint: .bottom))
+                Image(systemName: "keyboard.fill")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(store.isConnected
+                        ? AnyShapeStyle(LinearGradient(colors: [.pink, .orange, .yellow, .green, .cyan, .blue, .purple], startPoint: .leading, endPoint: .trailing))
+                        : AnyShapeStyle(Color.secondary))
             }
-            .padding(10)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-            .padding()
+            .frame(width: 44, height: 44)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("ROYALAXE Y98").font(.headline)
+                HStack(spacing: 5) {
+                    Circle().fill(statusColor).frame(width: 7, height: 7)
+                    Text(statusText).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var statusColor: Color {
+        switch store.status {
+        case .ready: .green
+        case .loading: .orange
+        case .searching: .gray
+        case .failed: .red
+        }
+    }
+
+    private var statusText: String {
+        switch store.status {
+        case .ready:
+            if let fw = store.firmware { return "USB · 固件 \(String(format: "%X.%02X", fw >> 8, fw & 0xFF))" }
+            return "USB 已连接"
+        case .loading: return "正在读取…"
+        case .searching: return "未连接"
+        case .failed: return "连接出错"
+        }
+    }
+}
+
+private struct ProfileRow: View {
+    let index: UInt8
+    let name: String
+    let active: Bool
+    let onSelect: () -> Void
+    let onRename: () -> Void
+    @Environment(KeyboardStore.self) private var store
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 8) {
+                Text("\(index + 1)")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .frame(width: 20, height: 20)
+                    .background(active ? Color.accentColor : Color.secondary.opacity(0.2), in: RoundedRectangle(cornerRadius: 5))
+                    .foregroundStyle(active ? .white : .secondary)
+                Text(name).lineLimit(1)
+                Spacer()
+                if active { Image(systemName: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store.busy)
+        .contextMenu { Button("重命名…", action: onRename) }
+        .help(active ? "当前配置档（右键可重命名）" : "切换到这个配置档（右键可重命名）")
+    }
+}
+
+// MARK: - 工具栏与状态
+
+private struct MainToolbar: ToolbarContent {
+    @Environment(KeyboardStore.self) private var store
+    @Environment(Router.self) private var router
+
+    var body: some ToolbarContent {
+        // 注意：工具栏里不要放会出现/消失、宽度会变的内容（比如“正在同步…”），
+        // 会触发 ToolbarItemHostingView 的约束异常直接崩溃（2026-11-29 实测）。同步状态放在底部状态条。
+        ToolbarItemGroup(placement: .primaryAction) {
+            Menu {
+                Button("备份配置…") { Task { if let b = await store.makeBackup() { router.exporting = BackupDocument(backup: b) } } }
+                Button("从备份恢复…") { router.importing = true }
+            } label: {
+                Label("备份", systemImage: "externaldrive")
+            }
+            .disabled(!store.isConnected || store.busy)
+            .help("备份或恢复键盘配置")
+
+            Button { Task { await store.reloadAll() } } label: { Label("重新读取", systemImage: "arrow.clockwise") }
+                .disabled(store.busy || store.status == .searching)
+                .help("从键盘重新读取所有设置（⌘R）")
+        }
+    }
+}
+
+private struct StatusOverlay: View {
+    @Environment(KeyboardStore.self) private var store
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if store.busy && store.toast == nil {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("正在同步到键盘…").font(.callout)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            if let err = store.lastError {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                    Text(err).lineLimit(3)
+                    Spacer(minLength: 8)
+                    Button("关闭") { store.lastError = nil }.buttonStyle(.borderless)
+                }
+                .padding(12)
+                .frame(maxWidth: 560)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            if let t = store.toast {
+                Label(t, systemImage: "checkmark.circle.fill")
+                    .font(.callout.weight(.medium))
+                    .symbolRenderingMode(.multicolor)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule())
+                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .padding(.bottom, 18)
+        .animation(.spring(duration: 0.3), value: store.toast)
+        .animation(.spring(duration: 0.3), value: store.busy)
+        .animation(.spring(duration: 0.3), value: store.lastError)
+    }
+}
+
+// MARK: - 空状态
+
+private struct SearchingView: View {
+    @State private var pulse = false
+    var body: some View {
+        VStack(spacing: 18) {
+            ZStack {
+                Circle().stroke(Color.accentColor.opacity(0.25), lineWidth: 2)
+                    .frame(width: 120, height: 120).scaleEffect(pulse ? 1.25 : 0.9).opacity(pulse ? 0 : 1)
+                Image(systemName: "cable.connector.horizontal")
+                    .font(.system(size: 44, weight: .light)).foregroundStyle(.secondary)
+            }
+            .frame(height: 140)
+            Text("连接你的 ROYALAXE Y98").font(.title2.weight(.semibold))
+            Text("用 USB 线把键盘接到这台 Mac，并把键盘模式开关拨到有线。\n2.4G 和蓝牙模式下暂时不能修改设置。")
+                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+        }
+        .onAppear { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true } }
+    }
+}
+
+private struct LoadingView: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            ProgressView().controlSize(.large)
+            Text("正在读取键盘设置…").foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct FailedView: View {
+    let message: String
+    @Environment(KeyboardStore.self) private var store
+    var body: some View {
+        ContentUnavailableView {
+            Label("和键盘通信失败", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(message + "\n\n如果多次重试仍失败：把键盘背面的开关拨到关闭、等 3 秒再拨回有线模式（只拔 USB 线不会让带电池的键盘重启）。")
+        } actions: {
+            Button("重试") { Task { await store.reloadAll() } }.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+// MARK: - 菜单
+
+struct AppCommands: Commands {
+    let store: KeyboardStore
+    let router: Router
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("备份配置…") { Task { if let b = await store.makeBackup() { router.exporting = BackupDocument(backup: b) } } }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(!store.isConnected)
+            Button("从备份恢复…") { router.importing = true }
+                .keyboardShortcut("o")
+                .disabled(!store.isConnected)
+        }
+        CommandMenu("键盘") {
+            Button("重新读取") { Task { await store.reloadAll() } }
+                .keyboardShortcut("r")
+            Divider()
+            ForEach(0..<KeyboardStore.profileCount, id: \.self) { p in
+                Button("切换到\(store.profileName(p))") { Task { await store.switchProfile(p) } }
+                    .keyboardShortcut(KeyEquivalent(Character("\(p + 1)")), modifiers: [.command, .option])
+                    .disabled(!store.isConnected)
+            }
+        }
+        CommandGroup(after: .sidebar) {
+            ForEach(Array(Page.allCases.enumerated()), id: \.element) { i, p in
+                Button(p.rawValue) { router.page = p }
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+            }
+            Divider()
         }
     }
 }

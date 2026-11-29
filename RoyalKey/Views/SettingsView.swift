@@ -6,13 +6,17 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("按键") {
+            Section {
                 optionToggle("Mac 模式", "把 Alt/Win 当作 Option/Command", \.macMode)
                 optionToggle("锁定 Win 键", "打游戏时防误触", \.winLock)
-                optionToggle("WASD 和方向键互换", nil, \.wasdArrowSwap)
+                optionToggle("WASD 和方向键互换", "按 W/A/S/D 输出方向键，反之亦然", \.wasdArrowSwap)
+            } header: {
+                Label("按键", systemImage: "command")
+            } footer: {
+                Text("这几项按配置档分别保存。")
             }
 
-            Section("性能") {
+            Section {
                 Picker("回报率", selection: Binding(
                     get: { store.reportRate },
                     set: { hz in Task { await store.applyReportRate(hz) } }
@@ -25,6 +29,10 @@ struct SettingsView: View {
                 ), in: 0...10) {
                     LabeledContent("去抖动时间", value: "\(store.debounce) ms")
                 }
+            } header: {
+                Label("性能", systemImage: "gauge.with.dots.needle.67percent")
+            } footer: {
+                Text("回报率越高延迟越低（1000 Hz ≈ 1 ms）。去抖动越小越灵敏，但按键老化后可能出现连击，可以在“按键测试”里检查。")
             }
 
             Section {
@@ -37,19 +45,30 @@ struct SettingsView: View {
                     Task { await store.applySleep(s) }
                 }
             } header: {
-                Text("无线休眠")
+                Label("无线休眠", systemImage: "moon.zzz")
             } footer: {
                 Text("只影响 2.4G 和蓝牙模式，蓝牙和 2.4G 设成一样。")
             }
 
             Section {
                 Button("恢复出厂设置…", role: .destructive) { confirmReset = true }
+            } header: {
+                Label("重置", systemImage: "arrow.counterclockwise")
             } footer: {
-                Text("会清掉所有配置档里的改键、宏和灯效。")
+                Text("会清掉所有配置档里的改键、宏和灯效。建议先用工具栏的“备份”保存一份。")
+            }
+
+            Section {
+                LabeledContent("驱动版本", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
+                LabeledContent("键盘固件", value: store.firmware.map { String(format: "%X.%02X", $0 >> 8, $0 & 0xFF) } ?? "—")
+                LabeledContent("通信方式", value: "USB HID Feature 报告，不需要后台进程")
+            } header: {
+                Label("关于", systemImage: "info.circle")
+            } footer: {
+                Text("御斧键盘是 ROYALAXE Y98 的第三方 Mac 驱动，协议来自原厂驱动解包并经过真机验证。")
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("键盘设置")
         .disabled(store.busy)
         .confirmationDialog("确定要恢复出厂设置吗？", isPresented: $confirmReset) {
             Button("恢复出厂设置", role: .destructive) { Task { await store.factoryReset() } }
