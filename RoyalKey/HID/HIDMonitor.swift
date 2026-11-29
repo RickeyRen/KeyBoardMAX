@@ -25,14 +25,13 @@ final class HIDMonitor {
         let ctx = Unmanaged.passUnretained(self).toOpaque()
         IOHIDManagerRegisterDeviceMatchingCallback(manager, { ctx, _, _, device in
             let me = Unmanaged<HIDMonitor>.fromOpaque(ctx!).takeUnretainedValue()
-            NSLog("[RoyalKey] attach"); MainActor.assumeIsolated { me.onAttach?(device) }
+            MainActor.assumeIsolated { me.onAttach?(device) }
         }, ctx)
         IOHIDManagerRegisterDeviceRemovalCallback(manager, { ctx, _, _, device in
             let me = Unmanaged<HIDMonitor>.fromOpaque(ctx!).takeUnretainedValue()
             MainActor.assumeIsolated { me.onRemove?(device) }
         }, ctx)
         IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
-        let r = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
-        NSLog("[RoyalKey] IOHIDManagerOpen = 0x%08X", r)
+        IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
     }
 }

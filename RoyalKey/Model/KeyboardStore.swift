@@ -37,7 +37,12 @@ final class KeyboardStore {
     @ObservationIgnored private let monitor = HIDMonitor()
     @ObservationIgnored private var device: KeyboardDevice?
 
+    /// 单元测试以本 App 为宿主运行，测试结束进程会被直接杀掉。
+    /// 那时候如果正在和键盘通信，可能让键盘卡住甚至掉线，所以测试时完全不碰硬件。
+    static var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
+
     init() {
+        guard !Self.isRunningTests else { return }
         monitor.onAttach = { [weak self] in self?.attach($0) }
         monitor.onRemove = { [weak self] in self?.remove($0) }
         monitor.start()
@@ -142,7 +147,7 @@ final class KeyboardStore {
     func applyOptions(_ o: KBOptions) async {
         let p = profile
         await run("设置键盘选项") {
-            try await io { try $0.write(o.encode(profile: p), postDelay: 100) }
+            try await io { try $0.write(o.encode(profile: p), postDelay: 300) }
             options = o
         }
     }
@@ -156,14 +161,14 @@ final class KeyboardStore {
 
     func applyDebounce(_ v: UInt8) async {
         await run("设置去抖动") {
-            try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, v], checksum: .bit7), postDelay: 100) }
+            try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, v], checksum: .bit7), postDelay: 300) }
             debounce = v
         }
     }
 
     func applySleep(_ s: SleepTimes) async {
         await run("设置休眠时间") {
-            try await io { try $0.write(s.encode(), postDelay: 100) }
+            try await io { try $0.write(s.encode(), postDelay: 300) }
             sleep = s
         }
     }
@@ -194,12 +199,19 @@ final class KeyboardStore {
         let p = profile
         await run(what) {
             try await io { try $0.writeMatrix(profile: p, matrix: m) }
-            // 读回来确认真的写进去了
-            let back = try await io { try $0.readMatrix(profile: p) }
-            matrix = back
+            // 读回来确认真的写进去了。不一致时再读一次，两次一样才当作键盘的真实状态，
+            // 避免把读错的数据放进 matrix（下次改键会把它整张写回键盘）。
+            var back = try await io { try $0.readMatrix(profile: p) }
             if Array(back.prefix(504)) != Array(m.prefix(504)) {
+                let again = try await io { try $0.readMatrix(profile: p) }
+                guard again == back else {
+                    throw NSError(domain: "RoyalKey", code: 2, userInfo: [NSLocalizedDescriptionKey: "读回键位不稳定，请点“重新读取”"])
+                }
+                back = again
+                matrix = back
                 throw NSError(domain: "RoyalKey", code: 1, userInfo: [NSLocalizedDescriptionKey: "读回的键位和写入的不一致"])
             }
+            matrix = back
         }
     }
 

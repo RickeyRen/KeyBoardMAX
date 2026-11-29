@@ -7,6 +7,19 @@ struct KeyboardLayout: Decodable, Sendable {
         let hid: UInt8
         let x: Double, y: Double, w: Double, h: Double
         var id: String { "\(name)-\(x)-\(y)" }
+
+        /// 原厂布局里的名字是内部写法（r_Shift、num_1、(space)…），显示时换成键帽上的字
+        var displayName: String {
+            let fixed: [String: String] = [
+                "(space)": "空格", "BackSpace": "Backspace", "Caps Lock": "Caps", "Num Lock": "Num",
+                "Page\nUp": "PgUp", "Page\nDown": "PgDn", "Delete": "Del", "Insert": "Ins",
+                "num_Enter": "Enter", "num_.": ".", "num_+": "+", "num_-": "-", "num_*": "*", "num_/": "/",
+            ]
+            if let f = fixed[name] { return f }
+            if name.hasPrefix("r_") { return String(name.dropFirst(2)) }
+            if name.hasPrefix("num_") { return String(name.dropFirst(4)) }
+            return name
+        }
     }
 
     let keys: [Key]

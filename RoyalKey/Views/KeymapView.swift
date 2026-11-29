@@ -82,7 +82,7 @@ private struct KeyCap: View {
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(isSelected ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: isSelected ? 2 : 0.5))
             .overlay {
                 VStack(spacing: 1) {
-                    Text(key.name.replacingOccurrences(of: "\n", with: " "))
+                    Text(key.displayName)
                         .font(.system(size: 10, weight: .medium))
                         .lineLimit(2)
                         .minimumScaleFactor(0.5)
@@ -97,7 +97,7 @@ private struct KeyCap: View {
                 .padding(2)
             }
             .opacity(slot == nil ? 0.4 : 1)
-            .help(slot == nil ? "\(key.name) 是硬件功能键，不能改" : "\(key.name)\(remapped ? " → \(action?.label ?? "")" : "")")
+            .help(slot == nil ? "\(key.displayName) 是硬件功能键，不能改" : "\(key.displayName)\(remapped ? " → \(action?.label ?? "")" : "")")
             .contentShape(Rectangle())
     }
 }
@@ -117,7 +117,7 @@ private struct KeyPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("「\(key.name.replacingOccurrences(of: "\n", with: " "))」改成").font(.headline)
+                Text("「\(key.displayName)」改成").font(.headline)
                 Spacer()
                 Text("现在：\(store.action(slot: slot).label)").foregroundStyle(.secondary)
             }
