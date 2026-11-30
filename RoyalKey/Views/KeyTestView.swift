@@ -72,6 +72,8 @@ struct KeyTestView: View {
                         Button(access == .denied ? "打开系统设置…" : "允许输入监控") { requestAccess() }
                         if access == .denied {
                             Button("我已打开") { refreshAccess() }
+                            // 系统改了输入监控权限后，有时要重新打开程序才生效
+                            Button("重新打开驱动") { relaunch() }
                         }
                     }
                     .controlSize(.small)
@@ -175,6 +177,14 @@ struct KeyTestView: View {
         } else {
             HIDKeyListener.requestAccess()
             refreshAccess()
+        }
+    }
+
+    private func relaunch() {
+        let cfg = NSWorkspace.OpenConfiguration()
+        cfg.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
 

@@ -8,8 +8,11 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
-    CODE_SIGN_STYLE: Automatic
-    CODE_SIGN_IDENTITY: "-"
+    # 用开发者证书签名：系统权限（输入监控）按“团队 + Bundle ID”记，重新编译不会掉；
+    # 临时签名（"-"）每次编译都会变成新程序，权限要重新授予
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "Apple Development"
+    DEVELOPMENT_TEAM: 57PCGYACA7
     ENABLE_HARDENED_RUNTIME: NO
 targets:
   RoyalKey:
