@@ -107,6 +107,9 @@ def cave_b():
     a.cmp(4, 0)
     a.beq('out')
     a.ldr_lit(2, CFG)
+    a.ldrb(3, 2, CFG_SRC)
+    a.cmp(3, 1)
+    a.beq('out')              # 只用开关：快捷键完全不起作用，也不触发保存
     a.strb(0, 2, CFG_MODE)
     a.ldr_lit(2, DIRTY)
     a.movs(3, 1)

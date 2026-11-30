@@ -114,5 +114,8 @@ check('switch→both keeps BT', (call(mu, 0x1010CA6), rb(mu, CFG + 0x1E)), ((2, 
 mu = mk(src=1, mode=4, hw='24g'); mu.mem_write(STATE, b'\x00')
 cmd(mu, [0x3A, 1, 2])
 check('switch→hotkey keeps 2.4G', call(mu, 0x1010CA6), (0, True))
+mu = mk(src=1, mode=4)
+_, ok = call(mu, 0x1011FEA, act(2, 0), 1)
+check('switch-only: hotkey ignored, no save', (rb(mu, CFG + 0x1E), rb(mu, DIRTY), ok), (b'\x04', b'\x00', True))
 print('FAILS', fails)
 sys.exit(1 if fails else 0)
