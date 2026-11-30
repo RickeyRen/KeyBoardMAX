@@ -177,6 +177,8 @@ final class KeyboardStore {
     }
 
     func applyDebounce(_ v: UInt8) async {
+        // 固件去抖计数器从 0 减一会回绕成 255，按键要再等约 256 次扫描（≈0.6 秒）才生效，所以最小只允许 1
+        let v = max(v, 1)
         await run("设置去抖动") {
             try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, v], checksum: .bit7), postDelay: 300) }
             debounce = v
@@ -285,7 +287,7 @@ final class KeyboardStore {
             }
             try await io { try $0.write(b.light.encode(side: false)) }
             try await io { try $0.write(b.sideLight.encode(side: true)) }
-            try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, b.debounce], checksum: .bit7)) }
+            try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, max(b.debounce, 1)], checksum: .bit7)) }
             try await io { try $0.write(b.sleep.encode()) }
             profile = current
         }

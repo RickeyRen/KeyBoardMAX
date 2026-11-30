@@ -26,13 +26,14 @@ struct SettingsView: View {
                 Stepper(value: Binding(
                     get: { Int(store.debounce) },
                     set: { v in Task { await store.applyDebounce(UInt8(v)) } }
-                ), in: 0...10) {
-                    LabeledContent("去抖动时间", value: "\(store.debounce) ms")
+                ), in: 1...10) {
+                    // 固件按“连续几次扫描都一样才认”去抖，每次扫描约 2.5 ms；设成 0 会触发固件计数器回绕，按键要延迟约 0.6 秒才生效
+                    LabeledContent("去抖动", value: "\(store.debounce) 次扫描（约 \(String(format: "%.1f", Double(store.debounce) * 2.47)) ms）")
                 }
             } header: {
                 Label("性能", systemImage: "gauge.with.dots.needle.67percent")
             } footer: {
-                Text("回报率越高延迟越低（1000 Hz ≈ 1 ms）。去抖动越小越灵敏，但按键老化后可能出现连击，可以在“按键测试”里检查。")
+                Text("回报率越高延迟越低（1000 Hz ≈ 1 ms）。键盘约每 2.5 ms 扫描一次按键，去抖每加 1 就多约 2.5 ms 延迟；越小越灵敏，但按键老化后可能出现连击，可以在“按键测试”里检查。")
             }
 
             Section {

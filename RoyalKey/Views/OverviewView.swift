@@ -30,7 +30,7 @@ struct OverviewView: View {
                                 .compactMap { $0 }.joined(separator: " · ").nilIfEmpty ?? "默认键位布局") {
                         router.page = .settings
                     }
-                    StatTile(icon: "timer", title: "去抖动", value: "\(store.debounce) ms", detail: "防止一次按下被识别成两次") {
+                    StatTile(icon: "timer", title: "去抖动", value: "约 \(String(format: "%.1f", Double(store.debounce) * 2.47)) ms", detail: "\(store.debounce) 次扫描，防止一次按下被识别成两次") {
                         router.page = .settings
                     }
                 }
