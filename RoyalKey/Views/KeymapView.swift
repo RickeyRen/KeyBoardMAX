@@ -11,7 +11,7 @@ struct KeymapView: View {
     var body: some View {
         VStack(spacing: 18) {
             PreviewStage {
-                KeyboardView(layout: store.layout, decoration: decoration) { i, k in
+                KeyboardDisplay(layout: store.layout, decoration: decoration) { i, k in
                     guard store.layout.slot(for: k) != nil else { return }
                     selectedIndex = selectedIndex == i ? nil : i
                 }

@@ -15,6 +15,8 @@ final class KeyboardStore {
     private(set) var status: Status = .searching
     private(set) var firmware: UInt16?
     private(set) var deviceID: Int?
+    /// USB 序列号，用来区分几把同型号的键盘（各自记住配色）
+    private(set) var serial: String?
 
     var profile: UInt8 = 0
     var reportRate = 1000
@@ -64,6 +66,7 @@ final class KeyboardStore {
             return
         }
         device = kd
+        serial = IOHIDDeviceGetProperty(dev, kIOHIDSerialNumberKey as CFString) as? String
         Task { await reloadAll() }
     }
 
@@ -253,6 +256,23 @@ final class KeyboardStore {
                 throw NSError(domain: "RoyalKey", code: 1, userInfo: [NSLocalizedDescriptionKey: "读回的键位和写入的不一致"])
             }
             matrix = back
+        }
+    }
+
+    // MARK: 外观配色（只存在本机，按键盘序列号分别记）
+
+    private var colorwayKey: String { "colorway-\(serial ?? (isSoC ? "soc" : "y98"))" }
+    private var colorwayVersion = 0
+
+    var colorway: KeyboardColorway {
+        get {
+            _ = colorwayVersion
+            if let raw = UserDefaults.standard.string(forKey: colorwayKey), let c = KeyboardColorway(rawValue: raw) { return c }
+            return isSoC ? .d98Black : .y98Pink
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: colorwayKey)
+            colorwayVersion += 1
         }
     }
 

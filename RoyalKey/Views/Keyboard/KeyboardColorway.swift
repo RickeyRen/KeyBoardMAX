@@ -1,0 +1,63 @@
+import AppKit
+
+/// 键盘配色。颜色按官方产品图取色，模型本身是程序生成的，不使用任何官方图片。
+enum KeyboardColorway: String, CaseIterable, Identifiable, Sendable {
+    case y98Pink, y98Yellow, d98White, d98Black
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .y98Pink: "Y98 粉色（糖果工厂）"
+        case .y98Yellow: "Y98 黄色（蒸汽朋克）"
+        case .d98White: "D98 白色"
+        case .d98Black: "D98 黑色"
+        }
+    }
+
+    struct Palette {
+        var caseTop: NSColor
+        /// 外壳底部那一圈
+        var caseBase: NSColor
+        var plate: NSColor
+        var alphaCap: NSColor
+        var accentCap: NSColor
+        var alphaLegend: NSColor
+        var accentLegend: NSColor
+        /// D98 是侧刻透光键帽：字符在键帽正面，会被背光点亮
+        var sideLegends: Bool
+    }
+
+    var palette: Palette {
+        func c(_ hex: Int) -> NSColor {
+            NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        switch self {
+        case .y98Pink:
+            return Palette(caseTop: c(0xF6F1F3), caseBase: c(0xE22A70), plate: c(0xD9B8C6),
+                           alphaCap: c(0xFBF8F9), accentCap: c(0xEF3B7B),
+                           alphaLegend: c(0xE2447F), accentLegend: c(0xFFFFFF), sideLegends: false)
+        case .y98Yellow:
+            return Palette(caseTop: c(0x3B3C40), caseBase: c(0xC9972B), plate: c(0x1B1B1D),
+                           alphaCap: c(0x2A2B2F), accentCap: c(0xF3A91E),
+                           alphaLegend: c(0xECECEC), accentLegend: c(0x26262A), sideLegends: false)
+        case .d98White:
+            return Palette(caseTop: c(0xEEEEEC), caseBase: c(0xDADAD8), plate: c(0xBDBDBB),
+                           alphaCap: c(0xF6F6F4), accentCap: c(0xF6F6F4),
+                           alphaLegend: c(0x8A8A8A), accentLegend: c(0x8A8A8A), sideLegends: true)
+        case .d98Black:
+            return Palette(caseTop: c(0x1C1C1E), caseBase: c(0x121213), plate: c(0x0E0E0F),
+                           alphaCap: c(0x232326), accentCap: c(0x232326),
+                           alphaLegend: c(0xD8D8D8), accentLegend: c(0xD8D8D8), sideLegends: true)
+        }
+    }
+
+    /// 撞色键：Esc、F5–F8、修饰键、回车、退格、方向键、编辑键、小键盘运算符（对照 Y98 产品图）
+    static func isAccent(_ key: KeyboardLayout.Key) -> Bool {
+        if key.name == "FN" { return true }
+        let hids: Set<UInt8> = [41, 62, 63, 64, 65, 43, 57, 40, 42, 73, 75, 76, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88,
+                                0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7]
+        return hids.contains(key.hid)
+    }
+}

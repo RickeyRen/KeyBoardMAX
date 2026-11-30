@@ -8,7 +8,7 @@ struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 PreviewStage {
-                    KeyboardView(layout: store.layout, light: store.light, sideLight: store.sideLight)
+                    KeyboardDisplay(layout: store.layout, light: store.light, sideLight: store.sideLight)
                 }
 
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {

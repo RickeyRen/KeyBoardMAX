@@ -16,7 +16,7 @@ struct KeyTestView: View {
     var body: some View {
         VStack(spacing: 18) {
             PreviewStage {
-                KeyboardView(layout: store.layout) { _, k in
+                KeyboardDisplay(layout: store.layout) { _, k in
                     if pressed.contains(k.hid) { return KeyDecoration(highlight: .pressed) }
                     if tested.contains(k.hid) {
                         let n = counts[k.hid] ?? 0

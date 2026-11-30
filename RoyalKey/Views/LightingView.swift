@@ -14,7 +14,7 @@ struct LightingView: View {
         ScrollView {
             VStack(spacing: 22) {
                 PreviewStage {
-                    KeyboardView(layout: store.layout, light: main, sideLight: side)
+                    KeyboardDisplay(layout: store.layout, light: main, sideLight: side)
                 }
 
                 Picker("", selection: $target) {
