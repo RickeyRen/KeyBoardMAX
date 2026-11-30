@@ -98,8 +98,10 @@ struct FirmwareImage: Equatable {
     mutating func setDefaultSideLight(_ s: LightSetting) throws {
         guard LightMode.find(s.mode) != nil || s.mode == 0 else { throw Failure.invalidValue("未知的灯效模式 \(s.mode)") }
         // 跟写设备时一样的编码（含原厂的白色映射），去掉命令字和校验
-        let enc = s.encode(side: true)
-        try patch(at: Self.sideLightDefaultOffset, bytes: Array(enc[1...7]))
+        var bytes = Array(s.encode(side: true)[1...7])
+        // 原厂固件里存的是纯白 FFFFFF；FAFFFA 只是驱动写设备时的映射，这里不跟着改
+        if s.mode != 0, s.color == .white { bytes.replaceSubrange(4...6, with: [0xFF, 0xFF, 0xFF]) }
+        try patch(at: Self.sideLightDefaultOffset, bytes: bytes)
     }
 
     /// 只允许落在数据区里的修改

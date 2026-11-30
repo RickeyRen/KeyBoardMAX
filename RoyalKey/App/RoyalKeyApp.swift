@@ -41,6 +41,7 @@ enum Page: String, CaseIterable, Identifiable {
     case keys = "改键"
     case keyTest = "按键测试"
     case settings = "设置"
+    case firmware = "固件"
     var id: Self { self }
 
     var icon: String {
@@ -50,6 +51,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .keys: "keyboard"
         case .keyTest: "hand.tap"
         case .settings: "slider.horizontal.3"
+        case .firmware: "memorychip"
         }
     }
 
@@ -60,6 +62,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .keys: "把任意键改成别的功能"
         case .keyTest: "检查每个键是否正常"
         case .settings: "按键选项、回报率、休眠"
+        case .firmware: "查看和修改固件包，不刷机"
         }
     }
 }
@@ -75,6 +78,10 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 280)
         } detail: {
             ZStack {
+                // 固件工具只处理文件，不需要连键盘
+                if router.page == .firmware {
+                    FirmwareView()
+                } else {
                 switch store.status {
                 case .searching: SearchingView()
                 case .loading: LoadingView()
@@ -87,16 +94,18 @@ struct ContentView: View {
                         case .keys: KeymapView()
                         case .keyTest: KeyTestView()
                         case .settings: SettingsView()
+                        case .firmware: FirmwareView()
                         }
                     }
                     .transition(.opacity)
+                }
                 }
             }
             .animation(.easeOut(duration: 0.18), value: router.page)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .windowBackgroundColor))
             .navigationTitle(router.page.rawValue)
-            .navigationSubtitle(store.isConnected ? router.page.subtitle : "")
+            .navigationSubtitle(store.isConnected || router.page == .firmware ? router.page.subtitle : "")
             .toolbar { MainToolbar() }
             .overlay(alignment: .bottom) { StatusOverlay() }
         }

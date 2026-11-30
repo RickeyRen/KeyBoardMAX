@@ -35,6 +35,13 @@ final class FirmwareImageTests: XCTestCase {
         XCTAssertEqual(s.color, .white)
 
         let original = img
+        // 只关炫彩、颜色还是白：只改选项字节，白色保持 FF FF FF
+        var white = s
+        white.rainbow = false
+        try img.setDefaultSideLight(white)
+        XCTAssertEqual(img.diff(from: original), [0x27E23..<0x27E24])
+        img = original
+
         var red = s
         red.rainbow = false
         red.color = RGB(r: 255, g: 0, b: 0)
