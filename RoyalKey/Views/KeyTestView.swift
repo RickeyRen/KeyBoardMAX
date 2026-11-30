@@ -2,7 +2,8 @@ import SwiftUI
 import AppKit
 
 /// 按键测试：按下的键实时亮起，按过的键变绿，方便检查有没有坏轴、连击。
-/// 只在本窗口处于前台时监听键盘（用的是 App 内事件监听，不需要“输入监控”权限）。
+/// 有“输入监控”权限时直接读这把键盘的 HID 报告（系统快捷键占用的 F11、Num Lock 也能测到）；
+/// 没有权限时退回 App 内事件监听，只在本窗口处于前台时有效。
 struct KeyTestView: View {
     @Environment(KeyboardStore.self) private var store
     @State private var pressed: Set<UInt8> = []
@@ -10,13 +11,25 @@ struct KeyTestView: View {
     @State private var counts: [UInt8: Int] = [:]
     @State private var last: [(name: String, time: Date)] = []
     @State private var monitor: Any?
+    @State private var listener = HIDKeyListener()
+    @State private var access = HIDKeyListener.access
+    /// Fn 本身不发给电脑；按下 Fn+多媒体键时键盘会发多媒体码，借此算 Fn 测过
+    @State private var fnTested = 0
 
-    private var testable: [KeyboardLayout.Key] { store.layout.keys.filter { $0.hid != 0 } }
+    private var useHID: Bool { access == .granted }
+    private func isFn(_ k: KeyboardLayout.Key) -> Bool { k.hid == 0 && k.name == "FN" }
+    private var testable: [KeyboardLayout.Key] { store.layout.keys.filter { $0.hid != 0 || (useHID && isFn($0)) } }
+    private func isTested(_ k: KeyboardLayout.Key) -> Bool { isFn(k) ? fnTested > 0 : tested.contains(k.hid) }
 
     var body: some View {
         VStack(spacing: 18) {
             PreviewStage {
                 KeyboardDisplay(layout: store.layout) { _, k in
+                    if isFn(k), useHID {
+                        return fnTested > 0
+                            ? KeyDecoration(highlight: .tested, sublabel: fnTested > 1 ? "×\(fnTested)" : nil)
+                            : KeyDecoration()
+                    }
                     if pressed.contains(k.hid) { return KeyDecoration(highlight: .pressed) }
                     if tested.contains(k.hid) {
                         let n = counts[k.hid] ?? 0
@@ -35,23 +48,44 @@ struct KeyTestView: View {
         .padding(24)
         .onAppear(perform: startMonitor)
         .onDisappear(perform: stopMonitor)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !useHID { refreshAccess() }
+        }
     }
 
     private var progressCard: some View {
-        let done = testable.filter { tested.contains($0.hid) }.count
+        let done = testable.filter(isTested).count
         return VStack(alignment: .leading, spacing: 14) {
             SectionTitle("测试进度", detail: "\(done) / \(testable.count)")
             ProgressView(value: Double(done), total: Double(testable.count))
                 .tint(.green)
             Text(done == testable.count ? "全部按键都正常响应了 🎉" : "依次按下键盘上的每个键。按过的键会变绿，同一个键按了几次会标在键帽上。")
                 .foregroundStyle(.secondary)
-            Text("说明：FN 键和多媒体组合键由键盘自己处理，电脑收不到，这里不计入。在 Mac 上 F1–F12 默认可能被系统用作亮度、音量键。")
-                .font(.caption).foregroundStyle(.tertiary)
+            if useHID {
+                Text("正在直接读取键盘信号，被系统快捷键占用的键（比如 F11 显示桌面）也能测到。FN 键本身不发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过。")
+                    .font(.caption).foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("现在只能收到系统转交给本窗口的按键：F11 这类被系统快捷键占用的键、Num Lock 和 FN 测不到。打开“输入监控”权限后可以直接读取键盘信号。")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button(access == .denied ? "打开系统设置…" : "允许输入监控") { requestAccess() }
+                        if access == .denied {
+                            Button("我已打开") { refreshAccess() }
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                .padding(10)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            }
             Spacer()
             Button("重新开始") {
-                tested = []; counts = [:]; last = []
+                tested = []; counts = [:]; last = []; fnTested = 0
             }
-            .disabled(tested.isEmpty)
+            .disabled(tested.isEmpty && fnTested == 0)
         }
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -94,20 +128,54 @@ struct KeyTestView: View {
     // MARK: 事件监听
 
     private func startMonitor() {
+        refreshAccess()
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { event in
             guard let hid = MacKeyCodes.hid[event.keyCode] else { return event }
-            switch event.type {
-            case .keyDown:
-                if !event.isARepeat { down(hid) }
-            case .keyUp:
-                pressed.remove(hid)
-            case .flagsChanged:
-                if pressed.contains(hid) { pressed.remove(hid) } else { down(hid) }
-            default: break
+            // 有权限时按键由 HID 报告统计，这里只负责吞掉事件
+            if !useHID {
+                switch event.type {
+                case .keyDown:
+                    if !event.isARepeat { down(hid) }
+                case .keyUp:
+                    pressed.remove(hid)
+                case .flagsChanged:
+                    if pressed.contains(hid) { pressed.remove(hid) } else { down(hid) }
+                default: break
+                }
             }
             // 吞掉事件：测试时不要触发快捷键或发出提示音（⌘Q 等系统组合仍然有效）
             return event.modifierFlags.contains(.command) && event.type == .keyDown && hid != 0xE3 && hid != 0xE7 ? event : nil
+        }
+    }
+
+    private func startHID() {
+        listener.onKey = { hid, isDown in
+            if isDown {
+                if !pressed.contains(hid) { down(hid) }
+            } else {
+                pressed.remove(hid)
+            }
+        }
+        listener.onConsumer = { usage in
+            fnTested += 1
+            last.insert(("FN + 多媒体 0x\(String(usage, radix: 16, uppercase: true))", .now), at: 0)
+            if last.count > 40 { last.removeLast() }
+        }
+        listener.start()
+    }
+
+    private func refreshAccess() {
+        access = HIDKeyListener.access
+        if useHID { startHID() } else { listener.stop() }
+    }
+
+    private func requestAccess() {
+        if access == .denied {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
+        } else {
+            HIDKeyListener.requestAccess()
+            refreshAccess()
         }
     }
 
@@ -122,6 +190,7 @@ struct KeyTestView: View {
     private func stopMonitor() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        listener.stop()
         pressed = []
     }
 }
