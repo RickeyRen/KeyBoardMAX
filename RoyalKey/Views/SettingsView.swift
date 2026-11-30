@@ -36,6 +36,22 @@ struct SettingsView: View {
                 Text("回报率越高延迟越低（1000 Hz ≈ 1 ms）。键盘约每 2.5 ms 扫描一次按键，去抖每加 1 就多约 2.5 ms 延迟；越小越灵敏，但按键老化后可能出现连击，可以在“按键测试”里检查。")
             }
 
+            if let ms = store.modeSource {
+                Section {
+                    Picker("切换方式", selection: Binding(
+                        get: { ms.source },
+                        set: { v in Task { await store.applyModeSource(v) } }
+                    )) {
+                        ForEach(ModeSource.allCases) { Text($0.title).tag($0) }
+                    }
+                    LabeledContent("当前模式", value: ms.currentName)
+                } header: {
+                    Label("连接模式", systemImage: "arrow.triangle.swap")
+                } footer: {
+                    Text(Self.modeSourceFooter(ms.source))
+                }
+            }
+
             Section {
                 SleepRow(title: "浅睡眠", seconds: store.sleep.wireless, range: 0...60, allowsNever: true) { m in
                     var s = store.sleep; s.wireless = m; s.bluetooth = m
@@ -75,6 +91,15 @@ struct SettingsView: View {
             Button("恢复出厂设置", role: .destructive) { Task { await store.factoryReset() } }
         } message: {
             Text("所有改键、宏和灯光设置都会被清除，无法撤销。")
+        }
+    }
+
+    private static func modeSourceFooter(_ s: ModeSource) -> String {
+        let keys = "快捷键：Fn + 小键盘 / 有线，Fn + * 2.4G，Fn + - 蓝牙（沿用上次的蓝牙通道）。"
+        switch s {
+        case .both: return keys + "拨动右上角三模开关时以开关为准，之后按快捷键可以随时改。"
+        case .switchOnly: return "和原厂一样只看右上角三模开关，快捷键不起作用。"
+        case .hotkeyOnly: return keys + "三模开关被忽略，适合开关坏掉的键盘。设置保存在键盘里，换电脑也有效。"
         }
     }
 

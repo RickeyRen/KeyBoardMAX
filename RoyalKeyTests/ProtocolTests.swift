@@ -99,4 +99,23 @@ final class ProtocolTests: XCTestCase {
         resp.replaceSubrange(1...8, with: p[8...15])
         XCTAssertEqual(SleepTimes.decode(resp), s)
     }
+
+    func testModeSourcePackets() {
+        let q = ModeSourceState.query()
+        XCTAssertEqual(Array(q.prefix(5)), [0x3A, 0, 0, 0, 0xEE])
+        XCTAssertEqual(q[0..<8].reduce(0) { $0 + Int($1) } & 0xFF, 0xFF)
+        let s = ModeSourceState.set(.hotkeyOnly)
+        XCTAssertEqual(Array(s.prefix(5)), [0x3A, 1, 2, 0, 0xEE])
+        XCTAssertEqual(s[0..<8].reduce(0) { $0 + Int($1) } & 0xFF, 0xFF)
+    }
+
+    func testModeSourceDecode() {
+        // 自制固件：[2]=来源 [3]=快捷键模式 [4]=当前模式
+        XCTAssertEqual(ModeSourceState.decode([0x3A, 0, 2, 4, 4, 0, 0, 0]), ModeSourceState(source: .hotkeyOnly, current: 4))
+        XCTAssertEqual(ModeSourceState.decode([0x3A, 0, 0, 5, 2, 0, 0, 0])?.currentName, "蓝牙 2")
+        // 原厂固件：哨兵原样留着
+        XCTAssertNil(ModeSourceState.decode([0x3A, 0, 0, 0, 0xEE, 0, 0, 0]))
+        XCTAssertNil(ModeSourceState.decode([0x80, 0, 0, 0, 4]))
+        XCTAssertNil(ModeSourceState.decode([0x3A, 0, 7, 0, 4]))
+    }
 }

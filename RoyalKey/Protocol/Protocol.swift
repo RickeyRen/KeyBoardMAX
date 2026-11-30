@@ -15,6 +15,8 @@ enum Proto {
         case setKeyMatrix = 0x09
         case setDebounce = 0x11
         case setSleep = 0x12
+        /// 自制固件（tools/patch_modesrc.py）新增：读 / 设模式切换方式。原厂固件不认。
+        case modeSource = 0x3A
 
         case getRev = 0x80
         case getBattery = 0x83
@@ -231,5 +233,51 @@ struct SleepTimes: Hashable, Sendable, Codable {
             p[9 + i * 2] = UInt8((v >> 8) & 0xFF)
         }
         return Proto.packet(p, checksum: .bit7)
+    }
+}
+
+// MARK: 连接模式切换方式（自制固件）
+
+/// 用什么选择有线 / 2.4G / 蓝牙：右上角三模开关、Fn+小键盘 / * -，或两者都用。
+enum ModeSource: UInt8, CaseIterable, Identifiable {
+    case both = 0
+    case switchOnly = 1
+    case hotkeyOnly = 2
+
+    var id: UInt8 { rawValue }
+    var title: String {
+        switch self {
+        case .both: "开关和快捷键都用"
+        case .switchOnly: "只用三模开关"
+        case .hotkeyOnly: "只用快捷键"
+        }
+    }
+}
+
+struct ModeSourceState: Equatable {
+    var source: ModeSource
+    /// 键盘当前实际所在的连接模式
+    var current: UInt8
+
+    /// 原厂固件不认 0x3A，字节 4 会原样留着哨兵值
+    static let sentinel: UInt8 = 0xEE
+
+    static func query() -> [UInt8] { Proto.query(.modeSource, [0, 0, 0, sentinel]) }
+    static func set(_ s: ModeSource) -> [UInt8] { Proto.query(.modeSource, [1, s.rawValue, 0, sentinel]) }
+
+    /// 不支持时返回 nil
+    static func decode(_ r: [UInt8]) -> ModeSourceState? {
+        guard r.count >= 5, r[0] == Proto.Cmd.modeSource.rawValue, r[4] != sentinel,
+              let src = ModeSource(rawValue: r[2]) else { return nil }
+        return ModeSourceState(source: src, current: r[4])
+    }
+
+    var currentName: String {
+        switch current {
+        case 0: "2.4G"
+        case 1...3: "蓝牙 \(current)"
+        case 4: "有线"
+        default: "无线（配对中 / 休眠）"
+        }
     }
 }

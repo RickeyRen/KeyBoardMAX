@@ -23,6 +23,8 @@ final class KeyboardStore {
     var sideLight = LightSetting()
     var debounce: UInt8 = 5
     var sleep = SleepTimes()
+    /// 模式切换方式；nil = 固件不支持（原厂固件）
+    var modeSource: ModeSourceState?
     /// 当前配置档的键位表（512 字节）
     var matrix: [UInt8] = []
 
@@ -120,6 +122,7 @@ final class KeyboardStore {
             debounce = deb[2]
             let sl = try await io { try $0.query(Proto.query(.getSleep)) }
             sleep = SleepTimes.decode(sl)
+            modeSource = await probeModeSource()
             status = .ready
         } catch {
             status = .failed(error.localizedDescription)
@@ -182,6 +185,22 @@ final class KeyboardStore {
         await run("设置去抖动") {
             try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, v], checksum: .bit7), postDelay: 300) }
             debounce = v
+        }
+    }
+
+    /// 原厂固件对 0x3A 要么不回显、要么原样留着哨兵，两种都算不支持
+    private func probeModeSource() async -> ModeSourceState? {
+        guard let r = try? await io({ try $0.query(ModeSourceState.query()) }) else { return nil }
+        return ModeSourceState.decode(r)
+    }
+
+    func applyModeSource(_ s: ModeSource) async {
+        await run("设置模式切换方式") {
+            try await io { try $0.write(ModeSourceState.set(s), postDelay: 300) }
+            guard let back = await probeModeSource(), back.source == s else {
+                throw NSError(domain: "RoyalKey", code: 3, userInfo: [NSLocalizedDescriptionKey: "键盘没有确认新设置"])
+            }
+            modeSource = back
         }
     }
 
