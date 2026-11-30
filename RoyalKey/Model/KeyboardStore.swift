@@ -34,7 +34,10 @@ final class KeyboardStore {
 
     let layout = KeyboardLayout.y98
     static let profileCount: UInt8 = 3
-    static let expectedDeviceID = 634
+    /// 634 = Y98 老版（yc400）；909 = Y98 SoC 版、2487 = D98 SoC 版（yc500，同一块板子）
+    static let knownDeviceIDs: Set<Int> = [634, 909, 2487]
+    /// SoC 版的连接模式编号不同（0–4 蓝牙、5 2.4G、6 有线）
+    var isSoC: Bool { deviceID == 909 || deviceID == 2487 }
 
     @ObservationIgnored private let monitor = HIDMonitor()
     @ObservationIgnored private var device: KeyboardDevice?

@@ -44,7 +44,7 @@ struct SettingsView: View {
                     )) {
                         ForEach(ModeSource.allCases) { Text($0.title).tag($0) }
                     }
-                    LabeledContent("当前模式", value: ms.currentName)
+                    LabeledContent("当前模式", value: ms.currentName(soc: store.isSoC))
                 } header: {
                     Label("连接模式", systemImage: "arrow.triangle.swap")
                 } footer: {

@@ -35,8 +35,8 @@ struct OverviewView: View {
                     }
                 }
 
-                if store.deviceID != KeyboardStore.expectedDeviceID {
-                    Label("这把键盘报告的设备编号不是 Y98（634），部分功能可能对不上。", systemImage: "exclamationmark.triangle.fill")
+                if let id = store.deviceID, !KeyboardStore.knownDeviceIDs.contains(id) {
+                    Label("这把键盘报告的设备编号（\(id)）不是已知的 Y98 / D98，部分功能可能对不上。", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
             }

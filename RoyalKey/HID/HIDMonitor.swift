@@ -4,8 +4,9 @@ import IOKit.hid
 /// 监听键盘配置接口的插拔。
 @MainActor
 final class HIDMonitor {
-    /// 有线 Y98。2.4G 接收器（0x25A7:0x2422）走另一套“接收器转发”逻辑，暂不支持。
-    static let matches: [(vid: Int, pid: Int)] = [(0x3151, 0x4007)]
+    /// 有线 Y98：老版（yc400，0x4007）和 SoC 版（yc500，Y98/D98 都是 0x4015）。
+    /// 2.4G 接收器（0x25A7:0x2422）走另一套“接收器转发”逻辑，暂不支持。
+    static let matches: [(vid: Int, pid: Int)] = [(0x3151, 0x4007), (0x3151, 0x4015)]
 
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     var onAttach: ((IOHIDDevice) -> Void)?

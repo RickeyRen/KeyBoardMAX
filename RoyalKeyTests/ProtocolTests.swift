@@ -112,7 +112,13 @@ final class ProtocolTests: XCTestCase {
     func testModeSourceDecode() {
         // 自制固件：[2]=来源 [3]=快捷键模式 [4]=当前模式
         XCTAssertEqual(ModeSourceState.decode([0x3A, 0, 2, 4, 4, 0, 0, 0]), ModeSourceState(source: .hotkeyOnly, current: 4))
-        XCTAssertEqual(ModeSourceState.decode([0x3A, 0, 0, 5, 2, 0, 0, 0])?.currentName, "蓝牙 2")
+        XCTAssertEqual(ModeSourceState.decode([0x3A, 0, 0, 5, 2, 0, 0, 0])?.currentName(soc: false), "蓝牙 2")
+        // SoC 版（909_v109 补丁）：[3] 快捷键模式 5/6/7，[4] 0–4 蓝牙通道、5 2.4G、6 有线；真机读到 3A 00 02 FF 06
+        let soc = ModeSourceState.decode([0x3A, 0, 2, 0xFF, 6, 0, 0, 0xD7])
+        XCTAssertEqual(soc, ModeSourceState(source: .hotkeyOnly, current: 6))
+        XCTAssertEqual(soc?.currentName(soc: true), "有线")
+        XCTAssertEqual(ModeSourceState(source: .both, current: 5).currentName(soc: true), "2.4G")
+        XCTAssertEqual(ModeSourceState(source: .both, current: 0).currentName(soc: true), "蓝牙 1")
         // 原厂固件：哨兵原样留着
         XCTAssertNil(ModeSourceState.decode([0x3A, 0, 0, 0, 0xEE, 0, 0, 0]))
         XCTAssertNil(ModeSourceState.decode([0x80, 0, 0, 0, 4]))

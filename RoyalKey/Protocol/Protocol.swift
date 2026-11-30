@@ -272,12 +272,21 @@ struct ModeSourceState: Equatable {
         return ModeSourceState(source: src, current: r[4])
     }
 
-    var currentName: String {
+    /// 老版：0 2.4G、1–3 蓝牙、4 有线；SoC 版：0–4 蓝牙通道、5 2.4G、6 有线
+    func currentName(soc: Bool) -> String {
+        if soc {
+            switch current {
+            case 0...4: return "蓝牙 \(current + 1)"
+            case 5: return "2.4G"
+            case 6: return "有线"
+            default: return "无线（配对中 / 休眠）"
+            }
+        }
         switch current {
-        case 0: "2.4G"
-        case 1...3: "蓝牙 \(current)"
-        case 4: "有线"
-        default: "无线（配对中 / 休眠）"
+        case 0: return "2.4G"
+        case 1...3: return "蓝牙 \(current)"
+        case 4: return "有线"
+        default: return "无线（配对中 / 休眠）"
         }
     }
 }

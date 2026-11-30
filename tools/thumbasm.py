@@ -57,6 +57,7 @@ class Asm:
     def ldrb_r(self, rt, rn, rm): self._r(rt, rn, rm); self._h(0x5C00 | rm << 6 | rn << 3 | rt)
     def ldrh(self, rt, rn, imm=0): self._r(rt, rn); assert imm % 2 == 0 and 0 <= imm <= 62; self._h(0x8800 | (imm // 2) << 6 | rn << 3 | rt)
     def str_(self, rt, rn, imm=0): self._r(rt, rn); assert imm % 4 == 0 and 0 <= imm <= 124; self._h(0x6000 | (imm // 4) << 6 | rn << 3 | rt)
+    def add_sp(self, rd, imm=0): self._r(rd); assert imm % 4 == 0 and 0 <= imm <= 1020; self._h(0xA800 | rd << 8 | imm // 4)
     def push(self, regs, lr=False):
         m = sum(1 << r for r in regs); self._h(0xB400 | (0x100 if lr else 0) | m)
     def pop(self, regs, pc=False):
