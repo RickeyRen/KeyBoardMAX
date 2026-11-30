@@ -1,4 +1,5 @@
-"""Y98 OTA flasher (mirrors vendor YZWCommon.upgrade). usage: flash.py <raw image> [--yes]"""
+"""Y98 OTA flasher (mirrors vendor YZWCommon.upgrade).
+usage: flash.py <raw image> <stock v410 raw> [allowed code ranges, e.g. 0x104fa-0x104fe,0x1f400-0x1f424]"""
 import hid, time, sys, hashlib
 
 STOCK_SHA = "5aa44b75ada9c431fe972bcb91e8604ec04bff775dd586d923aca28ef244b6c1"
@@ -19,18 +20,21 @@ def q(h, cmd):
     h.send_feature_report([0]+b); time.sleep(0.05)
     return bytes(h.get_feature_report(0, 65))
 
-def check_image(raw, stock):
+def check_image(raw, stock, extra=()):
     assert len(raw) == len(stock), "size differs from stock"
+    allowed = DATA_REGIONS + list(extra)
     for i in range(len(raw)):
         if raw[i] != stock[i]:
-            assert any(a <= i < b for a, b in DATA_REGIONS), f"byte 0x{i:X} outside data regions"
+            assert any(a <= i < b for a, b in allowed), f"byte 0x{i:X} outside allowed regions"
     assert raw[1:4] == b"\x48\x00\x47" and raw[APP+1:APP+4] == b"\x48\x00\x47", "entry stub missing"
 
 def main():
     img = open(sys.argv[1], 'rb').read()
     stock = open(sys.argv[2], 'rb').read()
     assert hashlib.sha256(stock).hexdigest() == STOCK_SHA, "reference is not stock v410"
-    check_image(img, stock)
+    extra = [tuple(int(x, 16) for x in r.split('-')) for r in sys.argv[3].split(',')] if len(sys.argv) > 3 else []
+    if extra: log("code patch ranges:", ", ".join(f"0x{a:X}-0x{b:X}" for a, b in extra))
+    check_image(img, stock, extra)
     payload = img[APP:]
     n = (len(payload) + 63) // 64
     s = sum(payload)

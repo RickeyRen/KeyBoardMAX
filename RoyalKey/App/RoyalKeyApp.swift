@@ -370,7 +370,7 @@ private struct FailedView: View {
         ContentUnavailableView {
             Label("和键盘通信失败", systemImage: "exclamationmark.triangle")
         } description: {
-            Text(message + "\n\n如果多次重试仍失败：把键盘背面的开关拨到关闭、等 3 秒再拨回有线模式（只拔 USB 线不会让带电池的键盘重启）。")
+            Text(message + "\n\n如果多次重试仍失败：把键盘前面的电源开关关掉、等 3 秒再打开，右上角的三模开关保持在有线（只拔 USB 线不会让带电池的键盘重启）。")
         } actions: {
             Button("重试") { Task { await store.reloadAll() } }.buttonStyle(.borderedProminent)
         }
