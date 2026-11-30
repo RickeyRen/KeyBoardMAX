@@ -29,7 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 @Observable
 final class Router {
-    var page: Page = .lighting
+    /// 开发调试：`open 御斧键盘.app --args -startPage 按键测试` 直接打开某一页
+    var page: Page = UserDefaults.standard.string(forKey: "startPage").flatMap(Page.init(rawValue:)) ?? .lighting
     var exporting: BackupDocument?
     var importing = false
     var pendingRestore: KeyboardBackup?

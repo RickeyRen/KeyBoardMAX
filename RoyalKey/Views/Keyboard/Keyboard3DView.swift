@@ -563,9 +563,14 @@ struct KeyboardDisplay: View {
     var body: some View {
         Group {
             if use3D {
-                Keyboard3DView(layout: layout, colorway: store.colorway, light: light, sideLight: sideLight,
-                               decoration: decoration, onTap: onTap, resetToken: resetToken)
+                // 用可伸缩的占位视图决定尺寸，再把 SCNView 盖上去：
+                // SCNView 没有固有尺寸，直接加 aspectRatio 在某些布局下会算出超高的理想高度，把整个窗口撑开
+                Color.clear
                     .aspectRatio(2.55, contentMode: .fit)
+                    .overlay {
+                        Keyboard3DView(layout: layout, colorway: store.colorway, light: light, sideLight: sideLight,
+                                       decoration: decoration, onTap: onTap, resetToken: resetToken)
+                    }
             } else {
                 KeyboardView(layout: layout, light: light, sideLight: sideLight, decoration: decoration, onTap: onTap)
             }

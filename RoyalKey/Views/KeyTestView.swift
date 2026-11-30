@@ -64,12 +64,10 @@ struct KeyTestView: View {
             if useHID {
                 Text("正在直接读取键盘信号，被系统快捷键占用的键（比如 F11 显示桌面）也能测到。FN 键本身不发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过。")
                     .font(.caption).foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("现在只能收到系统转交给本窗口的按键：F11 这类被系统快捷键占用的键、Num Lock 和 FN 测不到。打开“输入监控”权限后可以直接读取键盘信号。")
                         .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Button(access == .denied ? "打开系统设置…" : "允许输入监控") { requestAccess() }
                         if access == .denied {
@@ -80,6 +78,7 @@ struct KeyTestView: View {
                 }
                 .padding(10)
                 .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                .layoutPriority(1)
             }
             Spacer()
             Button("重新开始") {
