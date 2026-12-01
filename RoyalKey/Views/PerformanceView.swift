@@ -135,14 +135,24 @@ struct PerformanceView: View {
     /// 报告间隔分布：USB 每隔一个轮询周期问一次，间隔会聚在轮询周期的整数倍上
     private var intervalChart: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("报告间隔分布", detail: monitor.intervals.isEmpty ? nil : "\(monitor.intervals.count) 个")
+            HStack {
+                SectionTitle("报告间隔分布", detail: monitor.intervals.isEmpty ? nil : "最近 \(monitor.intervals.count) 个间隔")
+                if !monitor.intervals.isEmpty {
+                    Button("清空") { monitor.resetIntervals() }.buttonStyle(.bordered).controlSize(.small)
+                }
+            }
             if monitor.intervals.count < 5 {
                 placeholder("用手掌同时压下一排键再松开几次，或者快速从左到右滚过一排键。键盘会连续发出报告，间隔会聚在 USB 轮询周期（1000 Hz 时是 1 ms）的整数倍上。")
             } else {
+                // 显示占比，不显示累计次数：样本越攒越多，柱子不会一直变高
                 Chart(bins, id: \.ms) { b in
-                    BarMark(x: .value("间隔 (ms)", b.ms), y: .value("次数", b.count), width: .fixed(10))
+                    BarMark(x: .value("间隔 (ms)", b.ms), y: .value("占比", b.share), width: .fixed(10))
                 }
                 .chartXScale(domain: 0...8.5)
+                .chartYScale(domain: 0...100)
+                .chartYAxis { AxisMarks(values: [0, 25, 50, 75, 100]) { v in
+                    AxisGridLine(); AxisValueLabel { Text("\(v.as(Int.self) ?? 0)%") }
+                } }
                 .chartXAxis { AxisMarks(values: Array(stride(from: 0.0, through: 8, by: 1))) { v in
                     AxisGridLine(); AxisValueLabel { Text("\(v.as(Double.self).map { Int($0) } ?? 0) ms") }
                 } }
@@ -154,10 +164,13 @@ struct PerformanceView: View {
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private var bins: [(ms: Double, count: Int)] {
+    /// 按 0.25 ms 分格，值是落在这一格的间隔占全部间隔的百分比
+    private var bins: [(ms: Double, share: Double)] {
         var c = [Int: Int]()
-        for v in monitor.intervals where v > 0.05 && v <= 8.25 { c[Int((v * 4).rounded()), default: 0] += 1 }
-        return c.map { (Double($0.key) / 4, $0.value) }.sorted { $0.ms < $1.ms }
+        let v = monitor.intervals.filter { $0 > 0.05 && $0 <= 8.25 }
+        for x in v { c[Int((x * 4).rounded()), default: 0] += 1 }
+        let total = Double(max(v.count, 1))
+        return c.map { (Double($0.key) / 4, Double($0.value) / total * 100) }.sorted { $0.ms < $1.ms }
     }
 
     // MARK: 抖动

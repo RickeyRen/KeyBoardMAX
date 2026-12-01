@@ -34,7 +34,7 @@ final class PerformanceMonitor {
         return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
     }
 
-    /// 同一接口、同一报告 ID 的相邻报告间隔（毫秒），最多留 3000 个
+    /// 同一接口、同一报告 ID 的相邻报告间隔（毫秒），只留最近 600 个（滑动窗口，反映最近的情况）
     private(set) var intervals: [Double] = []
     private(set) var reportCount = 0
     /// 抖动记录，按键码
@@ -126,6 +126,10 @@ final class PerformanceMonitor {
         lastCount = nil
     }
 
+    func resetIntervals() {
+        intervals = []; lastReport = [:]
+    }
+
     func reset() {
         intervals = []; reportCount = 0; chatters = [:]; keyEvents = 0
         lastReport = [:]; keyDown = [:]; keyUp = [:]
@@ -164,7 +168,7 @@ final class PerformanceMonitor {
             let ms = Double(ts - last) * Self.tick
             if ms < 20 {      // 只看连续的报告；隔得久的是两次独立的按键
                 intervals.append(ms)
-                if intervals.count > 3000 { intervals.removeFirst(intervals.count - 3000) }
+                if intervals.count > 600 { intervals.removeFirst(intervals.count - 600) }
             }
         }
         lastReport[key] = ts
