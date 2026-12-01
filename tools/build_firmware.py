@@ -12,7 +12,7 @@ STOCK = os.path.join(ROOT, 'firmware', 'stock')
 OUT = os.path.join(ROOT, 'RoyalKey', 'Resources', 'Firmware')
 PY = sys.executable
 
-OLD_VERSION = 3      # 旧款主板（634 v4.10）：救砖 + 三模切换方式 + FN 通知 + 扫键计数（v1/v2 的改定时周期已去掉，见 patch_scanstat.py）
+OLD_VERSION = 5      # 旧款主板（634 v4.10）：救砖 + 三模切换方式 + FN 通知 + 扫键计数 + 定时器 3 独立扫键约 1090 Hz
 SOC_VERSION = 1      # SoC 主板（909 v1.09）：救砖 + 三模切换方式 + 扫键计数 + 1 ms 扫键 / 有线 1000 Hz
 STOCK_SHA = {'634_v410.raw': '5aa44b75ada9c431fe972bcb91e8604ec04bff775dd586d923aca28ef244b6c1',
              '909_v109.raw': '26c7d8f1e2129bc192c57953d3fd3bf8057eaf844eaf057d67e42fec5c187c54'}
@@ -56,12 +56,14 @@ def main():
         run('patch_fnnotify.py', p('o3.raw'), p('o4.raw'))
         r += ',' + open(os.path.join(T, 'patch_fnnotify.py')).read().split("CODE_RANGES_ADD = '")[1].split("'")[0]
         r += ',' + ranges_from(run('patch_version.py', 'old', p('o4.raw'), p('o5.raw'), str(OLD_VERSION)), 'extra ranges:')
-        r += ',' + ranges_from(run('patch_scanstat.py', p('o5.raw'), p('old.raw')), 'extra ranges:')
+        r += ',' + ranges_from(run('patch_scanstat.py', p('o5.raw'), p('o6.raw')), 'extra ranges:')
+        r += ',' + ranges_from(run('patch_scan1k.py', p('o6.raw'), p('old.raw')), 'extra ranges:')
         run('emu_backdoor.py', p('old.raw'))
         run('emu_modesrc.py', p('old.raw'))
         run('emu_fnnotify.py', p('old.raw'), p('o3.raw'))
         run('emu_version.py', 'old', p('o5.raw'), p('o4.raw'), str(OLD_VERSION))
-        run('emu_scanstat.py', p('old.raw'), p('o5.raw'))
+        run('emu_scanstat.py', p('o6.raw'), p('o5.raw'))
+        run('emu_scan1k.py', p('old.raw'), p('o6.raw'))
         old = open(p('old.raw'), 'rb').read()
         check_ranges(old, open(stock, 'rb').read(), r, [(0x27E00, 0x29000), (0x2C100, 0x2D100)])
 

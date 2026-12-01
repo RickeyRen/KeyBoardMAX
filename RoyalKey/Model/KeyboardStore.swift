@@ -432,7 +432,29 @@ final class KeyboardStore {
             try await io { try $0.write(b.sideLight.encode(side: true)) }
             try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, max(b.debounce, 1)], checksum: .bit7)) }
             try await io { try $0.write(b.sleep.encode()) }
-            try await activate(current)
+            // 键盘忙（刚刷完机在整理配置、或增强固件的扫键中断占着 CPU）时偶尔会丢命令：读回核对键位，不对就重写
+            for prof in b.profiles where prof.index < Int(Self.profileCount) && prof.matrix.count >= 504 {
+                let p = UInt8(prof.index)
+                let want = Array(stamped(prof.matrix).prefix(504))
+                for attempt in 0..<3 {
+                    let got = try await io { try $0.readMatrix(profile: p) }
+                    if Array(got.prefix(504)) == want { break }
+                    guard attempt < 2 else {
+                        throw NSError(domain: "RoyalKey", code: 4, userInfo: [NSLocalizedDescriptionKey: "配置档 \(p + 1) 的键位没写进去"])
+                    }
+                    log.notice("restore: profile \(p) matrix mismatch, rewriting (attempt \(attempt + 1))")
+                    try await activate(p)
+                    try await Task.sleep(for: .milliseconds(500))
+                    try await io { try $0.writeMatrix(profile: p, matrix: want) }
+                }
+            }
+            for attempt in 0..<3 {
+                try await activate(current)
+                try await Task.sleep(for: .milliseconds(300 * (attempt + 1)))
+                let prof = try await io { try $0.query(Proto.query(.getProfile)) }
+                if prof[1] == current { break }
+                log.notice("restore: active profile is \(prof[1]), want \(current), retrying")
+            }
             profile = current
         }
         await reloadAll()
