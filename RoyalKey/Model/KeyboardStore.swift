@@ -241,6 +241,7 @@ final class KeyboardStore {
 
     private func writeMatrix(_ m: [UInt8], what: String) async {
         let p = profile
+        let m = stamped(m)   // 改键、恢复默认键位都不能把身份标记冲掉
         await run(what) {
             try await io { try $0.writeMatrix(profile: p, matrix: m) }
             // 读回来确认真的写进去了。不一致时再读一次，两次一样才当作键盘的真实状态，
@@ -259,20 +260,73 @@ final class KeyboardStore {
         }
     }
 
-    // MARK: 外观配色（只存在本机，按键盘序列号分别记）
+    // MARK: 键盘身份（是哪一把）
+    //
+    // 几把旧款主板刷的是同一份固件：设备号、固件版本、USB 名字都一样，也没有序列号，USB 层面分不出来。
+    // 所以把“这是哪一把”写进键盘自己的键位表：第 17 列第 0 行是右上角拨杆的位置，电路板上没有按键，
+    // 原厂和我们的固件都不会读到它。三个配置档都写一份，换电脑、拔插、切配置档都还在。
 
-    private var colorwayKey: String { "colorway-\(serial ?? (isSoC ? "soc" : "y98"))" }
-    private var colorwayVersion = 0
+    /// 身份标记所在的键位槽（4 字节：FE 'R' 'K' 编号）
+    static let tagSlot = 102
+    private static let tagMagic: [UInt8] = [0xFE, 0x52, 0x4B]
+    private static let tagCodes: [KeyboardColorway: UInt8] = [.y98Pink: 1, .y98Yellow: 2, .d98White: 3, .d98Black: 4]
+
+    /// 从当前键位表读出的身份；nil = 还没标记过
+    var boardTag: KeyboardColorway? {
+        let o = Self.tagSlot * 4
+        guard matrix.count >= o + 4, Array(matrix[o ..< o + 3]) == Self.tagMagic else { return nil }
+        return Self.tagCodes.first { $0.value == matrix[o + 3] }?.key
+    }
+
+    /// 旧款主板有三把（粉色 Y98、白色 D98、黑色 D98），没标记过就得问用户；SoC 主板只有黄色 Y98 一把
+    var needsIdentify: Bool { status == .ready && !isSoC && boardTag == nil && pendingTag == nil }
+
+    /// 正在写入的身份（写入要几秒，先让界面切过去）
+    private var pendingTag: KeyboardColorway?
+
+    /// 键位表里补上身份标记（写键位前都过一遍）
+    private func stamped(_ m: [UInt8], tag: KeyboardColorway? = nil) -> [UInt8] {
+        guard let t = tag ?? pendingTag ?? boardTag, let code = Self.tagCodes[t], m.count >= Self.tagSlot * 4 + 4 else { return m }
+        var m = m
+        m.replaceSubrange(Self.tagSlot * 4 ..< Self.tagSlot * 4 + 4, with: Self.tagMagic + [code])
+        return m
+    }
+
+    /// 把身份写进键盘的三个配置档
+    func identify(as c: KeyboardColorway) async {
+        guard isConnected, boardTag != c else { return }
+        pendingTag = c
+        defer { pendingTag = nil }
+        let current = profile
+        await run("记住这把键盘", success: "已记住：\(c.title)") {
+            for p in 0..<Self.profileCount {
+                let m = try await io { try $0.readMatrix(profile: p) }
+                let new = stamped(m, tag: c)
+                guard new != m else { continue }
+                try await io { try $0.writeMatrix(profile: p, matrix: new) }
+                if p == current { matrix = new }
+            }
+            let back = try await io { try $0.readMatrix(profile: current) }
+            matrix = back
+            guard boardTag == c else {
+                throw NSError(domain: "RoyalKey", code: 2, userInfo: [NSLocalizedDescriptionKey: "读回的身份标记不对"])
+            }
+        }
+    }
+
+    // MARK: 外观配色：跟着键盘身份走
 
     var colorway: KeyboardColorway {
         get {
-            _ = colorwayVersion
-            if let raw = UserDefaults.standard.string(forKey: colorwayKey), let c = KeyboardColorway(rawValue: raw) { return c }
-            return isSoC ? .d98Black : .y98Pink
+            if let t = pendingTag ?? boardTag { return t }
+            if isSoC { return .y98Yellow }
+            if let raw = UserDefaults.standard.string(forKey: "colorway-y98"), let c = KeyboardColorway(rawValue: raw) { return c }
+            return .y98Pink
         }
         set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: colorwayKey)
-            colorwayVersion += 1
+            // 在菜单里选配色 = 告诉驱动这是哪一把，写进键盘
+            UserDefaults.standard.set(newValue.rawValue, forKey: "colorway-y98")
+            Task { await identify(as: newValue) }
         }
     }
 
@@ -323,7 +377,8 @@ final class KeyboardStore {
                 try await io { try $0.write(Proto.packet([Proto.Cmd.setReportRate.rawValue, p, code], checksum: .bit7), postDelay: 500) }
                 try await io { try $0.write(prof.options.encode(profile: p)) }
                 if prof.matrix.count >= 504 {
-                    try await io { try $0.writeMatrix(profile: p, matrix: prof.matrix) }
+                    let m = stamped(prof.matrix)   // 备份可能来自另一把键盘，身份保持这把的
+                    try await io { try $0.writeMatrix(profile: p, matrix: m) }
                 }
                 renameProfile(p, to: prof.name == "配置档 \(p + 1)" ? "" : prof.name)
             }

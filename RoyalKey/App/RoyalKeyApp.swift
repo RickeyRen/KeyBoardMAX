@@ -201,7 +201,9 @@ private struct DeviceCard: View {
             .frame(width: 44, height: 44)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("ROYALAXE Y98").font(.headline)
+                // 认出是哪一把就显示它的型号和颜色；还没认出（旧款主板没标记过）显示通用名
+                Text(store.isConnected && (store.boardTag != nil || store.isSoC) ? store.colorway.shortName : "ROYALAXE Y98")
+                    .font(.headline)
                 HStack(spacing: 5) {
                     Circle().fill(statusColor).frame(width: 7, height: 7)
                     Text(statusText).font(.caption).foregroundStyle(.secondary)

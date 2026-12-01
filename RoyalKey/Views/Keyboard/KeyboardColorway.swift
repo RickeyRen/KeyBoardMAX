@@ -18,6 +18,16 @@ enum KeyboardColorway: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// 侧边栏显示的名字
+    var shortName: String {
+        switch self {
+        case .y98Pink: "Y98 粉色"
+        case .y98Yellow: "Y98 黄色"
+        case .d98White: "D98 白色"
+        case .d98Black: "D98 黑色"
+        }
+    }
+
     struct Palette {
         var caseTop: NSColor
         /// 外壳底部那一圈

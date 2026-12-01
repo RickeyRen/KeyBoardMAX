@@ -957,9 +957,12 @@ struct KeyboardDisplay: View {
                 KeyboardView(layout: layout, light: light, sideLight: sideLight, decoration: decoration, onTap: onTap)
             }
         }
+        .overlay(alignment: .top) {
+            if store.needsIdentify { identifyBanner }
+        }
         .overlay(alignment: .topTrailing) {
             Menu {
-                Picker("配色", selection: Binding(get: { store.colorway }, set: { store.colorway = $0 })) {
+                Picker("这把键盘是", selection: Binding(get: { store.colorway }, set: { store.colorway = $0 })) {
                     ForEach(KeyboardColorway.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.inline)
@@ -974,7 +977,27 @@ struct KeyboardDisplay: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .offset(x: 14, y: -14)
-            .help("键盘外观：配色、3D / 平面")
+            .help("这把键盘是哪一把（决定 3D 模型的配色）、3D / 平面")
         }
+    }
+
+    /// 旧款主板有三把，刷的是同一份固件，第一次插上时问一下是哪一把，写进键盘后以后自动认出
+    private var identifyBanner: some View {
+        let choices: [KeyboardColorway] = [.y98Pink, .d98White, .d98Black]
+        return HStack(spacing: 10) {
+            Image(systemName: "questionmark.circle.fill").foregroundStyle(.orange)
+            Text("这是哪一把键盘？")
+                .font(.callout.weight(.semibold))
+            ForEach(choices) { c in
+                Button(c.title) { Task { await store.identify(as: c) } }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(store.busy)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .help("选一次就会记在键盘里，以后插到任何电脑上都能自动认出来")
+        .padding(.top, 8)
     }
 }
