@@ -1,5 +1,8 @@
 import Foundation
 import IOKit.hid
+import os
+
+private let hidLog = Logger(subsystem: "com.renjiawei.royalkey", category: "hid")
 
 /// 直接读御斧键盘自己发出的 HID 按键报告。
 ///
@@ -42,6 +45,7 @@ final class HIDKeyListener {
             let page = IOHIDElementGetUsagePage(el), usage = IOHIDElementGetUsage(el)
             let v = IOHIDValueGetIntegerValue(value)
             let me = Unmanaged<HIDKeyListener>.fromOpaque(ctx!).takeUnretainedValue()
+            hidLog.debug("value page=0x\(String(page, radix: 16), privacy: .public) usage=0x\(String(usage, radix: 16), privacy: .public) v=\(v, privacy: .public)")
             MainActor.assumeIsolated {
                 switch page {
                 case UInt32(kHIDPage_KeyboardOrKeypad):
