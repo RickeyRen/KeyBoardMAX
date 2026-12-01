@@ -58,6 +58,11 @@ class Asm:
     def ldrh(self, rt, rn, imm=0): self._r(rt, rn); assert imm % 2 == 0 and 0 <= imm <= 62; self._h(0x8800 | (imm // 2) << 6 | rn << 3 | rt)
     def ldr_(self, rt, rn, imm=0): self._r(rt, rn); assert imm % 4 == 0 and 0 <= imm <= 124; self._h(0x6800 | (imm // 4) << 6 | rn << 3 | rt)
     def str_(self, rt, rn, imm=0): self._r(rt, rn); assert imm % 4 == 0 and 0 <= imm <= 124; self._h(0x6000 | (imm // 4) << 6 | rn << 3 | rt)
+    def strb_r(self, rt, rn, rm): self._r(rt, rn, rm); self._h(0x5400 | rm << 6 | rn << 3 | rt)
+    def orrs(self, rdn, rm): self._r(rdn, rm); self._h(0x4300 | rm << 3 | rdn)
+    def eors(self, rdn, rm): self._r(rdn, rm); self._h(0x4040 | rm << 3 | rdn)
+    def sub_sp(self, imm): assert imm % 4 == 0 and 0 <= imm <= 508; self._h(0xB080 | imm // 4)
+    def add_sp_i(self, imm): assert imm % 4 == 0 and 0 <= imm <= 508; self._h(0xB000 | imm // 4)
     def add_sp(self, rd, imm=0): self._r(rd); assert imm % 4 == 0 and 0 <= imm <= 1020; self._h(0xA800 | rd << 8 | imm // 4)
     def push(self, regs, lr=False):
         m = sum(1 << r for r in regs); self._h(0xB400 | (0x100 if lr else 0) | m)
