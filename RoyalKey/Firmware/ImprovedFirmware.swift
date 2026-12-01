@@ -59,15 +59,17 @@ struct ImprovedFirmware: Identifiable, Sendable {
     var versionString: String { "\(baseVersion).\(version)" }
 
     static let yc400 = ImprovedFirmware(
-        board: .yc400, version: 1, resource: "yc400-634-improved",
-        sha256: "728924425a965ef2b6d95d9b21ee049d699193cd369b04649df8b8cd0b8e8e59",
+        board: .yc400, version: 3, resource: "yc400-634-improved",
+        sha256: "7922446480c8d60d20b444b7aab267e11d87c8577d873b4d0785cff7d7e634df",
         appPID: 0x4007, bootPID: 0x4001, deviceIDs: [634, 2486],
         title: "旧款主板（yc400）", baseVersion: "4.10",
-        // 原厂：灯效定时器 19 格里第 19 格才扫键并处理按键，每 2.47 ms 一次；快扫补丁把定时器减半
-        stock: Timing(scanMs: 2.47, reportMs: 2.47), improved: Timing(scanMs: 1.24, reportMs: 1.24), measured: false,
+        // 实测（扫键计数器，白色 D98）：原厂定时 122.6 Hz（一轮 8.16 ms）。19 格里每格都要用 GPIO 逐位给灯驱芯片送数据，
+        // 中断常常超过定时周期；把周期缩到 5024 个时钟只能到 194.5 Hz，而且灯效动画会跟着变快，所以这一版保持原厂速度。
+        stock: Timing(scanMs: 8.16, reportMs: 8.16), improved: Timing(scanMs: 8.16, reportMs: 8.16), measured: true,
         features: [
             Feature(icon: "switch.2", title: "三模切换方式", detail: "开关、Fn + 小键盘 / * -，或两者都用"),
             Feature(icon: "fn", title: "Fn 键通知", detail: "按下、松开都告诉驱动，按键测试能测到 Fn"),
+            Feature(icon: "waveform.path.ecg", title: "扫键计数器", detail: "实时显示键盘真实的扫描率"),
             Feature(icon: "cross.case", title: "救砖入口", detail: "拔线后按住 Esc 再插上，进刷机模式重刷"),
             Feature(icon: "number", title: "固件版本号", detail: "驱动认得出增强固件和版本，刷完自动核对"),
         ])
@@ -86,6 +88,9 @@ struct ImprovedFirmware: Identifiable, Sendable {
             Feature(icon: "cross.case", title: "救砖入口", detail: "拔线后按住 Esc 再插上，进刷机模式重刷"),
             Feature(icon: "number", title: "固件版本号", detail: "驱动认得出增强固件和版本，刷完自动核对"),
         ])
+
+    /// 这份固件有没有提速（旧款主板没有：扫键速度被灯光刷新卡住）
+    var speedsUp: Bool { improved.scanMs < stock.scanMs - 0.01 }
 
     static let all = [yc400, yc500]
 

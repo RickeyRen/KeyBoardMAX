@@ -22,7 +22,7 @@ struct FirmwareView: View {
                         GainsHero(fw: fw, status: patchStatus(fw), installed: (store.firmwarePatch ?? -1) >= fw.version,
                                   debounce: Int(store.debounce), liveScanHz: liveScanHz,
                                   disabled: store.isFlashing || store.busy, action: { confirm = (fw, false) })
-                        LatencyCard(fw: fw, debounce: Int(store.debounce))
+                        if fw.speedsUp { LatencyCard(fw: fw, debounce: Int(store.debounce)) }
                         FeatureGrid(fw: fw)
                     } else {
                         FWCard {
@@ -133,8 +133,10 @@ struct FirmwareView: View {
         .labelsHidden()
         GainsHero(fw: fw, status: ("预览", nil), installed: false, debounce: 1, liveScanHz: nil, disabled: true, action: nil)
             .animation(.spring(response: 0.6, dampingFraction: 0.85), value: previewBoard)
-        LatencyCard(fw: fw, debounce: 1)
-            .animation(.spring(response: 0.6, dampingFraction: 0.85), value: previewBoard)
+        if fw.speedsUp {
+            LatencyCard(fw: fw, debounce: 1)
+                .animation(.spring(response: 0.6, dampingFraction: 0.85), value: previewBoard)
+        }
         FeatureGrid(fw: fw)
     }
 
@@ -299,7 +301,7 @@ private struct GainsHero: View {
                          + Text("  \(fw.versionString)").font(.system(size: 22, weight: .semibold, design: .rounded)).foregroundColor(.secondary))
                         StatusPill(text: status.text, good: status.good)
                     }
-                    Text(installed || action == nil ? "\(fw.title) · 基于原厂 \(fw.baseVersion)，和原厂相比" : "\(fw.title) · 基于原厂 \(fw.baseVersion)，这把键盘刷入后能获得")
+                    Text(!fw.speedsUp ? "\(fw.title) · 基于原厂 \(fw.baseVersion)" : installed || action == nil ? "\(fw.title) · 基于原厂 \(fw.baseVersion)，和原厂相比" : "\(fw.title) · 基于原厂 \(fw.baseVersion)，这把键盘刷入后能获得")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -311,6 +313,9 @@ private struct GainsHero: View {
                 }
             }
 
+            if !fw.speedsUp {
+                NoSpeedupCard(fw: fw, live: installed ? liveScanHz : nil)
+            } else {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
                 GainCard(icon: "waveform.path.ecg", title: "扫描率", unit: "Hz",
                          stock: fw.stock.scanHz, improved: fw.improved.scanHz, higherIsBetter: true,
@@ -321,6 +326,7 @@ private struct GainsHero: View {
                 GainCard(icon: "timer", title: "平均按键延迟", unit: "ms",
                          stock: total(fw.stock), improved: total(fw.improved), higherIsBetter: false,
                          measured: false, live: nil)
+            }
             }
         }
         .padding(22)
@@ -333,6 +339,41 @@ private struct GainsHero: View {
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Gain.tint.opacity(0.28)))
+    }
+}
+
+/// 不提速的主板：如实给出实测扫描率和原因
+private struct NoSpeedupCard: View {
+    let fw: ImprovedFirmware
+    let live: Double?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("扫描率", systemImage: "waveform.path.ecg").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(String(format: "%.0f", live ?? fw.stock.scanHz))
+                        .font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text("Hz").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 6) {
+                    Circle().fill(Color.green).frame(width: 6, height: 6)
+                    Text(live != nil ? "实时读取" : "真机实测").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 150, alignment: .leading)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("这版保持原厂速度").font(.headline)
+                Text("旧款主板每扫一次键，固件要先把 18 列灯光逐位送给灯驱芯片，实测一轮约 \(String(format: "%.1f", fw.stock.scanMs)) ms。缩短定时器最多到约 195 Hz，灯效还会跟着变快；要明显提速得重写送灯光数据的代码。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(0.06)))
+        .animation(.easeOut(duration: 0.4), value: live)
     }
 }
 
