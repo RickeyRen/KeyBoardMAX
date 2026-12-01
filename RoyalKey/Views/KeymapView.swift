@@ -11,7 +11,7 @@ struct KeymapView: View {
     var body: some View {
         VStack(spacing: 18) {
             PreviewStage {
-                KeyboardDisplay(layout: store.layout, decoration: decoration) { i, k in
+                KeyboardDisplay(layout: store.layout, style: .flat, decoration: decoration) { i, k in
                     guard store.layout.slot(for: k) != nil else { return }
                     selectedIndex = selectedIndex == i ? nil : i
                 }
@@ -82,11 +82,22 @@ private struct RemapSummary: View {
                     .disabled(remapped.isEmpty || store.busy)
             }
             if remapped.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "hand.point.up.left").font(.system(size: 30)).foregroundStyle(.tertiary)
-                    Text("点上面键盘上的任意一个键，就能把它改成别的按键、组合键、多媒体键或鼠标键。")
+                VStack(spacing: 14) {
+                    Image(systemName: "hand.tap.fill")
+                        .font(.system(size: 26, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 56, height: 56)
+                        .background(Color.accentColor.opacity(0.12), in: Circle())
+                    Text("点一下键盘上的任意键").font(.title3.weight(.semibold))
+                    Text("改成别的按键、组合键、多媒体键或鼠标键。改动立刻写进键盘，换电脑也有效。")
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Text("改动会立刻写进键盘，换电脑也有效。").font(.caption).foregroundStyle(.tertiary)
+                    HStack(spacing: 18) {
+                        legend(Color.accentColor, "已改键")
+                        legend(Color(red: 0.36, green: 0.13, blue: 0.14), "已禁用")
+                        legend(.clear, "正在编辑", ring: true)
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -104,6 +115,16 @@ private struct RemapSummary: View {
             }
         }
         .padding(18)
+    }
+}
+
+private func legend(_ color: Color, _ text: String, ring: Bool = false) -> some View {
+    HStack(spacing: 6) {
+        RoundedRectangle(cornerRadius: 3)
+            .fill(color)
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(ring ? Color.accentColor : .clear, lineWidth: 1.5))
+            .frame(width: 14, height: 14)
+        Text(text)
     }
 }
 

@@ -9,6 +9,9 @@ struct FirmwareView: View {
     @State private var bootPID: Int?
     @State private var showFileTool = false
     @State private var liveScanHz: Double?
+    /// 读到了几次实时扫描率：前几次的读数受命令往返时间影响偏差大，攒够了再拿去算倍数
+    @State private var liveSamples = 0
+    private var settledScanHz: Double? { liveSamples >= 4 ? liveScanHz : nil }
     /// 没连键盘时预览哪块主板的增强固件
     @State private var previewBoard: ImprovedFirmware.Board = .yc500
 
@@ -23,8 +26,9 @@ struct FirmwareView: View {
                                   debounce: Int(store.debounce), liveScanHz: liveScanHz,
                                   disabled: store.isFlashing || store.busy, action: { confirm = (fw, false) })
                         if fw.speedsUp {
-                            SpeedShowcase(fw: fw, debounce: Int(store.debounce))
-                            LatencyCard(fw: fw, debounce: Int(store.debounce))
+                            let live = (store.firmwarePatch ?? -1) >= fw.version ? settledScanHz : nil
+                            SpeedShowcase(fw: fw, debounce: Int(store.debounce), liveScanHz: live)
+                            LatencyCard(fw: fw, debounce: Int(store.debounce), liveScanHz: live)
                         }
                         FeatureGrid(fw: fw)
                     } else {
@@ -137,6 +141,8 @@ struct FirmwareView: View {
         GainsHero(fw: fw, status: ("预览", nil), installed: false, debounce: 1, liveScanHz: nil, disabled: true, action: nil)
             .animation(.spring(response: 0.6, dampingFraction: 0.85), value: previewBoard)
         if fw.speedsUp {
+            SpeedShowcase(fw: fw, debounce: 1, liveScanHz: nil)
+                .id(previewBoard)
             LatencyCard(fw: fw, debounce: 1)
                 .animation(.spring(response: 0.6, dampingFraction: 0.85), value: previewBoard)
         }
@@ -229,12 +235,12 @@ struct FirmwareView: View {
                 let now = ProcessInfo.processInfo.systemUptime
                 if let l = last, now - l.time > 0.3, now - l.time < 3 {
                     let hz = Double(c &- l.count) / (now - l.time)
-                    if hz < 10_000 { liveScanHz = liveScanHz.map { $0 * 0.5 + hz * 0.5 } ?? hz }
+                    if hz < 10_000 { liveScanHz = liveScanHz.map { $0 * 0.5 + hz * 0.5 } ?? hz; liveSamples += 1 }
                 }
                 last = (c, now)
             } else {
                 last = nil
-                if !store.isConnected { liveScanHz = nil }
+                if !store.isConnected { liveScanHz = nil; liveSamples = 0 }
             }
             try? await Task.sleep(for: .seconds(1))
         }
@@ -284,11 +290,6 @@ private struct GainsHero: View {
     /// nil = 预览（没连键盘），不显示刷机按钮
     let action: (() -> Void)?
 
-    private func total(_ t: ImprovedFirmware.Timing) -> Double {
-        let l = t.latency(debounce: debounce)
-        return l.scan + l.debounce + l.report + l.usb
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .center, spacing: 14) {
@@ -316,20 +317,9 @@ private struct GainsHero: View {
                 }
             }
 
+            // 提速的主板：数字交给下面的展示区，这里只放标题、状态和刷机按钮
             if !fw.speedsUp {
                 NoSpeedupCard(fw: fw, live: installed ? liveScanHz : nil)
-            } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
-                GainCard(icon: "waveform.path.ecg", title: "扫描率", unit: "Hz",
-                         stock: fw.stock.scanHz, improved: fw.improved.scanHz, higherIsBetter: true,
-                         measured: fw.measured, live: installed ? liveScanHz.map { "实时 \(Int($0.rounded())) Hz" } : nil)
-                GainCard(icon: "bolt.horizontal", title: "有线回报率", unit: "Hz",
-                         stock: fw.stock.reportHz, improved: fw.improved.reportHz, higherIsBetter: true,
-                         measured: fw.measured, live: nil)
-                GainCard(icon: "timer", title: "平均按键延迟", unit: "ms",
-                         stock: total(fw.stock), improved: total(fw.improved), higherIsBetter: false,
-                         measured: false, live: nil)
-            }
             }
         }
         .padding(22)
@@ -349,14 +339,23 @@ private struct GainsHero: View {
 private struct SpeedShowcase: View {
     let fw: ImprovedFirmware
     let debounce: Int
+    /// 这把键盘已经刷了增强固件时，用它的实时扫描率（每把键盘灯效不同，实测会有差别）
+    let liveScanHz: Double?
     @State private var shown = false
+    /// 实时读数每 0.5 秒变一次，展示区只取一次（第一次读到后固定），数字不跳
+    @State private var frozenLive: Double?
+
+    private var improved: ImprovedFirmware.Timing {
+        guard let hz = frozenLive else { return fw.improved }
+        return .init(scanMs: 1000 / hz, reportMs: 1000 / hz)
+    }
 
     private func total(_ t: ImprovedFirmware.Timing) -> Double {
         let l = t.latency(debounce: debounce)
         return l.scan + l.debounce + l.report + l.usb
     }
 
-    private var scanFactor: Double { fw.improved.scanHz / fw.stock.scanHz }
+    private var scanFactor: Double { improved.scanHz / fw.stock.scanHz }
 
     private static func times(_ f: Double) -> String {
         abs(f - f.rounded()) < 0.05 ? "\(Int(f.rounded()))" : String(format: "%.1f", f)
@@ -370,8 +369,8 @@ private struct SpeedShowcase: View {
     }
 
     private var tagline: String {
-        let stock = Int(fw.stock.scanHz.rounded()), improved = Int(fw.improved.scanHz.rounded())
-        return "同一块主板，同一套灯效。原厂每秒扫键 \(stock) 次，增强固件每秒 \(improved) 次。按下去，就到了。"
+        let stock = Int(fw.stock.scanHz.rounded()), now = Int(improved.scanHz.rounded())
+        return "同一块主板，同一套灯效。原厂每秒扫键 \(stock) 次，增强固件每秒 \(now) 次。按下去，就到了。"
     }
 
     private struct Stat: Identifiable {
@@ -383,12 +382,12 @@ private struct SpeedShowcase: View {
     }
 
     private var stats: [Stat] {
-        let ls = total(fw.stock), li = total(fw.improved)
+        let ls = total(fw.stock), li = total(improved)
         return [
             Stat(factor: scanFactor, title: "扫描速度",
-                 from: "\(Int(fw.stock.scanHz.rounded()))", to: "\(Int(fw.improved.scanHz.rounded())) Hz"),
-            Stat(factor: fw.improved.reportHz / fw.stock.reportHz, title: "有线回报率",
-                 from: "\(Int(fw.stock.reportHz.rounded()))", to: "\(Int(fw.improved.reportHz.rounded())) Hz"),
+                 from: "\(Int(fw.stock.scanHz.rounded()))", to: "\(Int(improved.scanHz.rounded())) Hz"),
+            Stat(factor: improved.reportHz / fw.stock.reportHz, title: "有线回报率",
+                 from: "\(Int(fw.stock.reportHz.rounded()))", to: "\(Int(improved.reportHz.rounded())) Hz"),
             Stat(factor: ls / li, title: "按键响应",
                  from: String(format: "%.1f", ls), to: String(format: "%.1f ms", li)),
         ]
@@ -437,7 +436,8 @@ private struct SpeedShowcase: View {
                 }
             }
 
-            Text(fw.measured ? "扫描速度和回报率为真机实测；按键响应按扫描、去抖和 USB 轮询估算。" : "数据按固件时序估算。")
+            Text(frozenLive != nil ? "扫描速度为这把键盘的实时读数；按键响应按扫描、去抖和 USB 轮询估算。"
+                 : fw.measured ? "扫描速度和回报率为真机实测；按键响应按扫描、去抖和 USB 轮询估算。" : "数据按固件时序估算。")
                 .font(.caption)
                 .foregroundStyle(Color.white.opacity(0.36))
         }
@@ -452,7 +452,13 @@ private struct SpeedShowcase: View {
             }
         }
         .environment(\.colorScheme, .dark)
-        .onAppear { withAnimation(.easeOut(duration: 0.7)) { shown = true } }
+        .onAppear {
+            frozenLive = liveScanHz
+            withAnimation(.easeOut(duration: 0.7)) { shown = true }
+        }
+        .onChange(of: liveScanHz) { _, v in
+            if frozenLive == nil, let v { withAnimation(.easeOut(duration: 0.5)) { frozenLive = v } }
+        }
     }
 }
 
@@ -507,89 +513,12 @@ private struct StatusPill: View {
     }
 }
 
-private struct GainCard: View {
-    let icon: String
-    let title: String
-    let unit: String
-    let stock: Double
-    let improved: Double
-    let higherIsBetter: Bool
-    let measured: Bool
-    let live: String?
-    @State private var shown = false
-
-    private var factor: String {
-        if higherIsBetter {
-            let f = improved / stock
-            return abs(f - f.rounded()) < 0.05 ? "\(Int(f.rounded()))×" : String(format: "%.1f×", f)
-        }
-        return "−\(Int(((stock - improved) / stock * 100).rounded()))%"
-    }
-
-    private func fmt(_ v: Double) -> String { unit == "ms" ? String(format: "%.1f", v) : String(format: "%.0f", v) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Label(title, systemImage: icon).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                Spacer()
-                Text(factor)
-                    .font(.system(.caption, design: .rounded).weight(.heavy))
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Gain.gradient, in: Capsule())
-                    .foregroundStyle(.white)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(fmt(improved)).font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit()
-                Text(unit).font(.title3.weight(.semibold)).foregroundStyle(.secondary)
-                Spacer()
-                (Text("原厂 ") + Text(fmt(stock)).strikethrough(color: .secondary.opacity(0.7)))
-                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
-            }
-            VStack(spacing: 7) {
-                bar("原厂", stock, AnyShapeStyle(Gain.stock))
-                bar("改进", improved, AnyShapeStyle(Gain.gradient))
-            }
-            HStack(spacing: 6) {
-                Circle().fill(measured ? Color.green : .orange).frame(width: 6, height: 6)
-                Text(measured ? "真机实测" : "按固件时序估算").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                if let live {
-                    HStack(spacing: 4) {
-                        Image(systemName: "dot.radiowaves.left.and.right").symbolEffect(.pulse)
-                        Text(live).monospacedDigit().contentTransition(.numericText())
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Gain.tint)
-                }
-            }
-        }
-        .padding(16)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(0.06)))
-        .onAppear { withAnimation(.spring(response: 0.9, dampingFraction: 0.82).delay(0.15)) { shown = true } }
-        .animation(.easeOut(duration: 0.4), value: live)
-    }
-
-    private func bar(_ label: String, _ v: Double, _ style: AnyShapeStyle) -> some View {
-        HStack(spacing: 8) {
-            Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 28, alignment: .leading)
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.06))
-                    Capsule().fill(style)
-                        .frame(width: max(8, g.size.width * v / max(stock, improved) * (shown ? 1 : 0.02)))
-                }
-            }
-            .frame(height: 8)
-        }
-    }
-}
-
 /// 一次按键要等多久：把平均延迟拆成几段，原厂和改进各一条
 private struct LatencyCard: View {
     let fw: ImprovedFirmware
     let debounce: Int
+    /// 这把键盘的实时扫描率（和上面展示区用同一个数，两边对得上）
+    var liveScanHz: Double? = nil
     @State private var shown = false
 
     private struct Segment: Identifiable {
@@ -614,7 +543,7 @@ private struct LatencyCard: View {
     }
 
     var body: some View {
-        let a = segments(fw.stock), b = segments(fw.improved)
+        let a = segments(fw.stock), b = segments(liveScanHz.map { .init(scanMs: 1000 / $0, reportMs: 1000 / $0) } ?? fw.improved)
         let ta = a.reduce(0) { $0 + $1.ms }, tb = b.reduce(0) { $0 + $1.ms }
         FWCard {
             VStack(alignment: .leading, spacing: 16) {

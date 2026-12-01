@@ -27,7 +27,7 @@ struct KeyTestView: View {
     var body: some View {
         VStack(spacing: 18) {
             PreviewStage {
-                KeyboardDisplay(layout: store.layout) { _, k in
+                KeyboardDisplay(layout: store.layout, style: .flat) { _, k in
                     if isFn(k), useHID {
                         if fnDown { return KeyDecoration(highlight: .pressed) }
                         return fnTested > 0
@@ -66,11 +66,16 @@ struct KeyTestView: View {
     private var progressCard: some View {
         let done = testable.filter(isTested).count
         return VStack(alignment: .leading, spacing: 14) {
-            SectionTitle("测试进度", detail: "\(done) / \(testable.count)")
-            ProgressView(value: Double(done), total: Double(testable.count))
-                .tint(.green)
-            Text(done == testable.count ? "全部按键都正常响应了 🎉" : "依次按下键盘上的每个键。按过的键会变绿，同一个键按了几次会标在键帽上。")
-                .foregroundStyle(.secondary)
+            HStack(spacing: 22) {
+                ProgressRing(done: done, total: testable.count)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(done == testable.count ? "全部按键都正常" : done == 0 ? "按一遍每个键" : "还剩 \(testable.count - done) 个键")
+                        .font(.title2.weight(.bold))
+                    Text(done == testable.count ? "每个键都响应了，没有坏轴。" : "按过的键会变绿，同一个键按了几次会标在键帽上。")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if useHID {
                 Text(fnDirect
                      ? "正在直接读取键盘信号，测试期间系统快捷键暂停（F11 不会显示桌面），切到别的 App 就恢复。这把键盘的固件会报告 FN 键，可以直接按。"
@@ -247,4 +252,28 @@ enum MacKeyCodes {
         0x6B: 0x69, 0x6D: 0x43, 0x6F: 0x45, 0x71: 0x6A, 0x72: 0x49, 0x73: 0x4A, 0x74: 0x4B, 0x75: 0x4C,
         0x76: 0x3D, 0x77: 0x4D, 0x78: 0x3B, 0x79: 0x4E, 0x7A: 0x3A, 0x7B: 0x50, 0x7C: 0x4F, 0x7D: 0x51, 0x7E: 0x52,
     ]
+}
+
+/// 苹果健康圆环那样的进度环
+private struct ProgressRing: View {
+    let done: Int
+    let total: Int
+    private var f: Double { total == 0 ? 0 : Double(done) / Double(total) }
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.green.opacity(0.15), lineWidth: 11)
+            Circle()
+                .trim(from: 0, to: f)
+                .stroke(AngularGradient(colors: [Color(red: 0.2, green: 0.8, blue: 0.45), .green, Color(red: 0.55, green: 0.95, blue: 0.4)], center: .center),
+                        style: StrokeStyle(lineWidth: 11, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.spring(response: 0.5, dampingFraction: 0.8), value: f)
+            VStack(spacing: 0) {
+                Text("\(done)").font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
+                    .contentTransition(.numericText())
+                Text("/ \(total)").font(.caption.weight(.medium)).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+        .frame(width: 92, height: 92)
+    }
 }

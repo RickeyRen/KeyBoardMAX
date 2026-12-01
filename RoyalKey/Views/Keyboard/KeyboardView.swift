@@ -8,9 +8,10 @@ struct KeyDecoration {
     var dimmed = false
 }
 
-/// 真实感的 Y98 键盘渲染：外壳、键帽、每键 RGB 光晕、侧灯。所有页面共用。
+/// 正上方平视的键盘：外壳、键帽、每键 RGB 光晕、侧灯，配色跟着这把键盘走。改键、按键测试用（字看得清、好点）。
 struct KeyboardView: View {
     let layout: KeyboardLayout
+    var colorway: KeyboardColorway
     /// 非 nil 时按这个灯效动态模拟背光
     var light: LightSetting?
     var sideLight: LightSetting?
@@ -20,10 +21,11 @@ struct KeyboardView: View {
     @State private var hovered: Int?
     private let simulator: LightSimulator
 
-    init(layout: KeyboardLayout, light: LightSetting? = nil, sideLight: LightSetting? = nil,
+    init(layout: KeyboardLayout, colorway: KeyboardColorway = .d98Black, light: LightSetting? = nil, sideLight: LightSetting? = nil,
          decoration: @escaping (Int, KeyboardLayout.Key) -> KeyDecoration = { _, _ in KeyDecoration() },
          onTap: ((Int, KeyboardLayout.Key) -> Void)? = nil) {
         self.layout = layout
+        self.colorway = colorway
         self.light = light
         self.sideLight = sideLight
         self.decoration = decoration
@@ -94,11 +96,18 @@ struct KeyboardView: View {
         let caseRect = g.caseRect
         let casePath = Path(roundedRect: caseRect, cornerRadius: 14 * s)
 
-        // 外壳
+        let pal = colorway.palette
+        let caseTop = Color(nsColor: pal.caseTop)
+        // 投影 + 外壳（底下露出一圈下壳颜色）+ 顶面高光
+        var shadow = ctx
+        shadow.addFilter(.blur(radius: 14 * s))
+        shadow.fill(Path(roundedRect: caseRect.offsetBy(dx: 0, dy: 8 * s).insetBy(dx: 10 * s, dy: 4 * s), cornerRadius: 14 * s),
+                    with: .color(.black.opacity(0.35)))
+        ctx.fill(Path(roundedRect: caseRect.offsetBy(dx: 0, dy: 2.5 * s), cornerRadius: 14 * s), with: .color(Color(nsColor: pal.caseBase)))
         ctx.fill(casePath, with: .linearGradient(
-            Gradient(colors: [Color(white: 0.20), Color(white: 0.12)]),
+            Gradient(colors: [caseTop.blend(with: .white, by: 0.10), caseTop, caseTop.blend(with: .black, by: 0.10)]),
             startPoint: CGPoint(x: caseRect.midX, y: caseRect.minY), endPoint: CGPoint(x: caseRect.midX, y: caseRect.maxY)))
-        ctx.stroke(casePath, with: .color(.white.opacity(0.08)), lineWidth: 1)
+        ctx.stroke(casePath, with: .color(.white.opacity(0.10)), lineWidth: 1)
         // 侧灯：外壳左右两侧的光带（画在外壳之上：一条亮线 + 向外的光晕）
         if let side = sideLight {
             let c = LightSimulator.side(side, t: t)
@@ -117,7 +126,7 @@ struct KeyboardView: View {
 
         // 内衬（定位板）
         let plate = caseRect.insetBy(dx: 9 * s, dy: 9 * s)
-        ctx.fill(Path(roundedRect: plate, cornerRadius: 8 * s), with: .color(Color(white: 0.07)))
+        ctx.fill(Path(roundedRect: plate, cornerRadius: 8 * s), with: .color(Color(nsColor: pal.plate).blend(with: .black, by: 0.18)))
 
         // 背光
         let colors = light.map { simulator.colors($0, t: t) }
@@ -136,20 +145,21 @@ struct KeyboardView: View {
             let r = g.rect(k).insetBy(dx: 1.2 * s, dy: 1.2 * s)
             let deco = decoration(i, k)
             let lit = colors?[i]
-            drawKey(ctx, rect: r, key: k, deco: deco, lit: lit, hovered: hovered == i, s: s)
+            drawKey(ctx, rect: r, key: k, deco: deco, lit: lit, hovered: hovered == i, s: s, pal: pal)
         }
     }
 
     private func drawKey(_ ctx: GraphicsContext, rect r: CGRect, key: KeyboardLayout.Key, deco: KeyDecoration,
-                         lit: SIMD4<Double>?, hovered: Bool, s: Double) {
+                         lit: SIMD4<Double>?, hovered: Bool, s: Double, pal: KeyboardColorway.Palette) {
         let radius = 3.5 * s
         let outer = Path(roundedRect: r, cornerRadius: radius)
         let top = r.insetBy(dx: 2.2 * s, dy: 1.6 * s).offsetBy(dx: 0, dy: -0.8 * s)
         let topPath = Path(roundedRect: top, cornerRadius: radius * 0.8)
 
-        var sideTone = Color(white: 0.17)
-        var faceTone = Color(white: 0.25)
-        var legend = Color(white: 0.86)
+        let accent = KeyboardColorway.isAccent(key)
+        var faceTone = Color(nsColor: accent ? pal.accentCap : pal.alphaCap)
+        var sideTone = faceTone.blend(with: .black, by: 0.28)
+        var legend = Color(nsColor: accent ? pal.accentLegend : pal.alphaLegend)
         var ring: (Color, Double)?
 
         switch deco.highlight {
@@ -172,10 +182,10 @@ struct KeyboardView: View {
             sideTone = Color(red: 0.08, green: 0.22, blue: 0.13)
             legend = Color(red: 0.7, green: 1, blue: 0.8)
         }
-        if hovered && deco.highlight != .selected { ring = (Color.white.opacity(0.55), 1.2) }
+        if hovered && deco.highlight != .selected { ring = (Color.accentColor.opacity(0.7), 1.4) }
 
-        // 背光透过键帽：字符染上灯色
-        if let lit, lit.w > 0.05, deco.highlight == .none {
+        // 背光透过键帽：透光字符染上灯色（D98 侧刻透光；Y98 不透光，字符保持原色）
+        if let lit, lit.w > 0.05, deco.highlight == .none, pal.sideLegends {
             // 直接算，避免每帧每键做 NSColor 转换
             let f = 0.35 * (1 - lit.w)
             legend = Color(red: lit.x + (1 - lit.x) * f, green: lit.y + (1 - lit.y) * f, blue: lit.z + (1 - lit.z) * f)

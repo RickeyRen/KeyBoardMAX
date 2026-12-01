@@ -11,7 +11,7 @@ struct OverviewView: View {
                     KeyboardDisplay(layout: store.layout, light: store.light, sideLight: store.sideLight)
                 }
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
                     StatTile(icon: "cpu", title: "固件版本", value: fw, detail: "设备编号 \(store.deviceID.map(String.init) ?? "—")")
                     StatTile(icon: "bolt.horizontal", title: "回报率", value: "\(store.reportRate) Hz", detail: "响应间隔 \(String(format: "%.1f", 1000.0 / Double(store.reportRate))) ms") {
                         router.page = .settings
@@ -30,7 +30,7 @@ struct OverviewView: View {
                                 .compactMap { $0 }.joined(separator: " · ").nilIfEmpty ?? "默认键位布局") {
                         router.page = .settings
                     }
-                    StatTile(icon: "timer", title: "去抖动", value: "约 \(String(format: "%.1f", Double(store.debounce) * 2.47)) ms", detail: "\(store.debounce) 次扫描，防止一次按下被识别成两次") {
+                    StatTile(icon: "timer", title: "去抖动", value: "约 \(String(format: store.debounceMs < 10 ? "%.1f" : "%.0f", store.debounceMs)) ms", detail: "连续 \(store.debounce) 次扫描一致才算按下") {
                         router.page = .settings
                     }
                 }

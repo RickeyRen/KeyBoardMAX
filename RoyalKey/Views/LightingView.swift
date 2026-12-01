@@ -13,7 +13,7 @@ struct LightingView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
-                PreviewStage {
+                PreviewStage(dark: true) {
                     KeyboardDisplay(layout: store.layout, light: main, sideLight: side)
                 }
 
@@ -59,19 +59,27 @@ struct LightingView: View {
     }
 }
 
-/// 深色舞台，衬托键盘和灯光
+/// 展台：衬托键盘。跟着系统外观走（浅色是浅灰影棚，深色是黑色舞台）；灯光页固定用深色，灯才看得清
 struct PreviewStage<Content: View>: View {
+    var dark = false
     @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var scheme
+
+    private var isDark: Bool { dark || scheme == .dark }
+
     var body: some View {
         content
             .padding(.horizontal, 28).padding(.vertical, 26)
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 18)
-                    .fill(RadialGradient(colors: [Color(white: 0.16), Color(white: 0.06)], center: .center, startRadius: 40, endRadius: 700))
+                    .fill(isDark
+                          ? RadialGradient(colors: [Color(white: 0.16), Color(white: 0.06)], center: .center, startRadius: 40, endRadius: 700)
+                          : RadialGradient(colors: [Color(white: 0.99), Color(white: 0.90)], center: .top, startRadius: 40, endRadius: 760))
             )
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.06)))
-            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.07)))
+            .shadow(color: .black.opacity(isDark ? 0.18 : 0.06), radius: 14, y: 6)
+            .environment(\.colorScheme, isDark ? .dark : .light)
     }
 }
 

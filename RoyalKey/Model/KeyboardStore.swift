@@ -497,6 +497,15 @@ final class KeyboardStore {
     /// 这把键盘能刷的增强固件
     var improvedFirmware: ImprovedFirmware? { ImprovedFirmware.forDevice(deviceID) }
 
+    /// 多久扫一遍键盘（毫秒，实测值）：刷了当前增强固件用改进后的，否则用原厂的。去抖动的时长 = 次数 × 这个
+    var scanMs: Double {
+        guard let fw = improvedFirmware else { return 2.5 }
+        return (firmwarePatch ?? -1) >= fw.version ? fw.improved.scanMs : fw.stock.scanMs
+    }
+
+    /// 去抖动大约多少毫秒
+    var debounceMs: Double { Double(debounce) * scanMs }
+
     /// 显示用的固件版本：原厂 1.09；增强固件 1.09.1（原厂版本.修订号）；早期增强固件没有修订号，显示原厂版本
     var firmwareVersionText: String? {
         guard let fw = firmware else { return nil }

@@ -115,14 +115,34 @@ struct PerformanceView: View {
                             ? "这把键盘的固件没有扫键计数器。刷入带计数器的补丁固件后，这里会实时显示键盘每秒扫描多少次。"
                             : "正在读取…")
             } else {
-                let top = max(1000, (monitor.scanSamples.map(\.hz).max() ?? 0) * 1.15)
-                Chart(monitor.scanSamples) { s in
-                    LineMark(x: .value("时间", s.time), y: .value("Hz", s.hz))
-                        .interpolationMethod(.monotone)
-                    AreaMark(x: .value("时间", s.time), y: .value("Hz", s.hz))
-                        .foregroundStyle(.linearGradient(colors: [Color.accentColor.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom))
+                // 纵轴只看实际波动的范围（上下各留一点），曲线的起伏才看得出来；从 0 画起就是一条平线
+                let v = monitor.scanSamples.map(\.hz)
+                let lo = v.min() ?? 0, hi = v.max() ?? 1
+                let pad = max(20, (hi - lo) * 0.6)
+                let domain = max(0, lo - pad)...(hi + pad)
+                Chart {
+                    ForEach(monitor.scanSamples) { s in
+                        AreaMark(x: .value("时间", s.time), yStart: .value("下限", domain.lowerBound), yEnd: .value("Hz", s.hz))
+                            .interpolationMethod(.monotone)
+                            .foregroundStyle(.linearGradient(colors: [Color.accentColor.opacity(0.28), Color.accentColor.opacity(0.02)],
+                                                             startPoint: .top, endPoint: .bottom))
+                        LineMark(x: .value("时间", s.time), y: .value("Hz", s.hz))
+                            .interpolationMethod(.monotone)
+                            .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                    }
+                    if let last = monitor.scanSamples.last {
+                        PointMark(x: .value("时间", last.time), y: .value("Hz", last.hz))
+                            .symbolSize(60)
+                            .annotation(position: .top, alignment: .trailing, spacing: 6) {
+                                Text("\(Int(last.hz.rounded())) Hz")
+                                    .font(.caption.weight(.bold)).monospacedDigit()
+                                    .padding(.horizontal, 7).padding(.vertical, 3)
+                                    .background(Color.accentColor, in: Capsule())
+                                    .foregroundStyle(.white)
+                            }
+                    }
                 }
-                .chartYScale(domain: 0...top)
+                .chartYScale(domain: domain)
                 .chartXAxis(.hidden)
                 .frame(height: 170)
             }
@@ -142,7 +162,25 @@ struct PerformanceView: View {
                 }
             }
             if monitor.intervals.count < 5 {
-                placeholder("用手掌同时压下一排键再松开几次，或者快速从左到右滚过一排键。键盘会连续发出报告，间隔会聚在 USB 轮询周期（1000 Hz 时是 1 ms）的整数倍上。")
+                // 空的时候放一张示意图（虚的柱子），告诉用户测出来大概长什么样
+                VStack(spacing: 12) {
+                    HStack(alignment: .bottom, spacing: 10) {
+                        ForEach(Array([0.85, 0.32, 0.14, 0.07, 0.04, 0.03].enumerated()), id: \.offset) { i, h in
+                            VStack(spacing: 4) {
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(Color.accentColor.opacity(0.10))
+                                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.accentColor.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+                                    .frame(width: 18, height: 80 * h)
+                                Text("\(i + 1)").font(.caption2).foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                    .frame(height: 100, alignment: .bottom)
+                    Text("用手掌同时压下一排键再松开几次。键盘连续发报告，间隔会聚在 USB 轮询周期（1000 Hz 时 1 ms）的整数倍上，最高的柱子就是 1 ms。")
+                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 170)
             } else {
                 // 显示占比，不显示累计次数：样本越攒越多，柱子不会一直变高
                 Chart(bins, id: \.ms) { b in

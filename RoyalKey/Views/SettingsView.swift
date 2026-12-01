@@ -11,7 +11,7 @@ struct SettingsView: View {
                 optionToggle("锁定 Win 键", "打游戏时防误触", \.winLock)
                 optionToggle("WASD 和方向键互换", "按 W/A/S/D 输出方向键，反之亦然", \.wasdArrowSwap)
             } header: {
-                Label("按键", systemImage: "command")
+                SettingsHeader("按键", icon: "command", tint: .blue)
             } footer: {
                 Text("这几项按配置档分别保存。")
             }
@@ -27,13 +27,13 @@ struct SettingsView: View {
                     get: { Int(store.debounce) },
                     set: { v in Task { await store.applyDebounce(UInt8(v)) } }
                 ), in: 1...10) {
-                    // 固件按“连续几次扫描都一样才认”去抖，每次扫描约 2.5 ms；设成 0 会触发固件计数器回绕，按键要延迟约 0.6 秒才生效
-                    LabeledContent("去抖动", value: "\(store.debounce) 次扫描（约 \(String(format: "%.1f", Double(store.debounce) * 2.47)) ms）")
+                    // 固件按“连续几次扫描都一样才认”去抖，扫描间隔看主板和固件（store.scanMs）；设成 0 会触发固件计数器回绕，按键要延迟约 0.6 秒才生效
+                    LabeledContent("去抖动", value: "\(store.debounce) 次扫描（约 \(String(format: "%.1f", store.debounceMs)) ms）")
                 }
             } header: {
-                Label("性能", systemImage: "gauge.with.dots.needle.67percent")
+                SettingsHeader("性能", icon: "gauge.with.dots.needle.67percent", tint: .orange)
             } footer: {
-                Text("回报率越高延迟越低（1000 Hz ≈ 1 ms）。键盘约每 2.5 ms 扫描一次按键，去抖每加 1 就多约 2.5 ms 延迟；越小越灵敏，但按键老化后可能出现连击，可以在“按键测试”里检查。")
+                Text("回报率越高延迟越低（1000 Hz ≈ 1 ms）。这把键盘约每 \(String(format: "%.2g", store.scanMs)) ms 扫描一次按键，去抖每加 1 就多约 \(String(format: "%.2g", store.scanMs)) ms 延迟；越小越灵敏，但按键老化后可能出现连击，可以在“按键测试”里检查。")
             }
 
             if let ms = store.modeSource {
@@ -46,7 +46,7 @@ struct SettingsView: View {
                     }
                     LabeledContent("当前模式", value: ms.currentName(soc: store.isSoC))
                 } header: {
-                    Label("连接模式", systemImage: "arrow.triangle.swap")
+                    SettingsHeader("连接模式", icon: "arrow.triangle.swap", tint: .green)
                 } footer: {
                     Text(Self.modeSourceFooter(ms.source))
                 }
@@ -62,7 +62,7 @@ struct SettingsView: View {
                     Task { await store.applySleep(s) }
                 }
             } header: {
-                Label("无线休眠", systemImage: "moon.zzz")
+                SettingsHeader("无线休眠", icon: "moon.zzz.fill", tint: .indigo)
             } footer: {
                 Text("只影响 2.4G 和蓝牙模式，蓝牙和 2.4G 设成一样。")
             }
@@ -70,7 +70,7 @@ struct SettingsView: View {
             Section {
                 Button("恢复出厂设置…", role: .destructive) { confirmReset = true }
             } header: {
-                Label("重置", systemImage: "arrow.counterclockwise")
+                SettingsHeader("重置", icon: "arrow.counterclockwise", tint: .red)
             } footer: {
                 Text("会清掉所有配置档里的改键、宏和灯效。建议先用工具栏的“备份”保存一份。")
             }
@@ -80,12 +80,14 @@ struct SettingsView: View {
                 LabeledContent("键盘固件", value: store.firmware.map { String(format: "%X.%02X", $0 >> 8, $0 & 0xFF) } ?? "—")
                 LabeledContent("通信方式", value: "USB HID Feature 报告，不需要后台进程")
             } header: {
-                Label("关于", systemImage: "info.circle")
+                SettingsHeader("关于", icon: "info", tint: .gray)
             } footer: {
                 Text("御斧键盘是 ROYALAXE Y98 的第三方 Mac 驱动，协议来自原厂驱动解包并经过真机验证。")
             }
         }
         .formStyle(.grouped)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
         .disabled(store.busy)
         .confirmationDialog("确定要恢复出厂设置吗？", isPresented: $confirmReset) {
             Button("恢复出厂设置", role: .destructive) { Task { await store.factoryReset() } }
@@ -134,5 +136,24 @@ private struct SleepRow: View {
             let cur = seconds / 60
             if cur > 0, ![1, 2, 5, 10, 15, 20, 30, 45, 60].contains(cur) { Text("\(cur) 分钟").tag(cur) }
         }
+    }
+}
+
+/// 分组标题：系统设置那样的彩色圆角图标 + 粗体标题
+private struct SettingsHeader: View {
+    let title: String
+    let icon: String
+    let tint: Color
+    init(_ title: String, icon: String, tint: Color) { self.title = title; self.icon = icon; self.tint = tint }
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 6))
+            Text(title).font(.headline).foregroundStyle(.primary)
+        }
+        .padding(.bottom, 2)
     }
 }

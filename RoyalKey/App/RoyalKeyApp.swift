@@ -193,14 +193,12 @@ private struct DeviceCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            // 这把键盘的缩略剪影（按它的配色画），一眼认出接的是哪一把
             ZStack {
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(LinearGradient(colors: [Color(white: 0.28), Color(white: 0.14)], startPoint: .top, endPoint: .bottom))
-                Image(systemName: "keyboard.fill")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(store.isConnected
-                        ? AnyShapeStyle(LinearGradient(colors: [.pink, .orange, .yellow, .green, .cyan, .blue, .purple], startPoint: .leading, endPoint: .trailing))
-                        : AnyShapeStyle(Color.secondary))
+                    .fill(LinearGradient(colors: [Color(white: 0.34), Color(white: 0.18)], startPoint: .top, endPoint: .bottom))
+                KeyboardThumbnail(colorway: store.colorway, connected: store.isConnected && (store.boardTag != nil || store.isSoC))
+                    .frame(width: 38, height: 26)
             }
             .frame(width: 44, height: 44)
 
@@ -416,5 +414,42 @@ struct AppCommands: Commands {
             }
             Divider()
         }
+    }
+}
+
+/// 侧边栏用的键盘缩略图：外壳 + 几排键帽 + 一点撞色，不画字
+private struct KeyboardThumbnail: View {
+    let colorway: KeyboardColorway
+    let connected: Bool
+
+    var body: some View {
+        Canvas { ctx, size in
+            let p = colorway.palette
+            let caseRect = CGRect(x: 0.5, y: 4, width: size.width - 1, height: size.height - 9)
+            let tone = { (c: NSColor) in Color(nsColor: connected ? c : (c.usingColorSpace(.deviceGray) ?? c)) }
+            ctx.fill(Path(roundedRect: caseRect.offsetBy(dx: 0, dy: 1.5), cornerRadius: 4), with: .color(tone(p.caseBase)))
+            ctx.fill(Path(roundedRect: caseRect, cornerRadius: 3), with: .color(tone(p.caseTop)))
+            ctx.stroke(Path(roundedRect: caseRect, cornerRadius: 3), with: .color(.white.opacity(0.22)), lineWidth: 0.6)
+            let inner = caseRect.insetBy(dx: 2, dy: 2)
+            ctx.fill(Path(roundedRect: inner, cornerRadius: 2), with: .color(tone(p.plate).opacity(0.9)))
+            let rows = 5, cols = 13
+            let kw = inner.width / CGFloat(cols), kh = inner.height / CGFloat(rows)
+            for r in 0..<rows {
+                for c in 0..<cols {
+                    if r == rows - 1 && (4...8).contains(c) && c != 4 { continue }      // 空格键
+                    var w = kw
+                    if r == rows - 1 && c == 4 { w = kw * 5 }
+                    let accent = (r == 0 && c == 0) || (c == cols - 1 && r > 0) || (r == rows - 1 && c < 3)
+                    let rect = CGRect(x: inner.minX + CGFloat(c) * kw + 0.4, y: inner.minY + CGFloat(r) * kh + 0.4,
+                                      width: w - 0.8, height: kh - 0.8)
+                    let cap = tone(accent ? p.accentCap : p.alphaCap)
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: 0.6), with: .color(cap))
+                    // 深色键帽加一点顶光，不然在深色底上看不出键
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: 0.6), with: .color(.white.opacity(0.08)))
+                }
+            }
+        }
+        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+        .accessibilityHidden(true)
     }
 }

@@ -419,7 +419,7 @@ struct Keyboard3DView: NSViewRepresentable {
                 // 轴下的灯
                 let gm = Self.glowMaterial()
                 // 灯在外壳上沿以下，边缘的光会被边框挡住，不会溢到外壳顶面
-                let gn = add(SCNPlane(width: w + 12, height: d + 12), gm,
+                let gn = add(SCNPlane(width: w + 18, height: d + 18), gm,
                              at: SCNVector3(node.position.x, rimTop - 0.8, node.position.z),
                              euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
                 gn.castsShadow = false
@@ -493,7 +493,10 @@ struct Keyboard3DView: NSViewRepresentable {
         private static func glowMaterial() -> SCNMaterial {
             let m = SCNMaterial()
             m.lightingModel = .constant
-            m.diffuse.contents = glowImage
+            // 用自发光（强度大于 1）画光晕：开了 HDR，超过泛光阈值的部分会晕开，键缝里的灯才看得出来
+            m.diffuse.contents = NSColor.black
+            m.emission.contents = glowImage
+            m.emission.intensity = 2.4
             m.multiply.contents = NSColor.white
             m.transparency = 0
             m.blendMode = .add
@@ -838,6 +841,11 @@ struct Keyboard3DView: NSViewRepresentable {
                 if let c = colors?[i], c.w > 0.02 {
                     glowMaterials[i].multiply.contents = NSColor(srgbRed: c.x, green: c.y, blue: c.z, alpha: 1)
                     glowMaterials[i].transparency = c.w
+                    if decos[i]?.highlight == KeyDecoration.Highlight.none {
+                        // 灯光透过键帽边缘和键帽本身：键帽染上一点灯色（深色键帽少一点，浅色键帽本来就反光）
+                        let k = c.w * (p.sideLegends ? 0.16 : 0.08)
+                        capMaterials[i].emission.contents = NSColor(srgbRed: c.x * k, green: c.y * k, blue: c.z * k, alpha: 1)
+                    }
                     if p.sideLegends, decos[i]?.highlight == KeyDecoration.Highlight.none {
                         // 侧刻透光：字符被灯色点亮
                         // 透光字符：按灯色发亮（归一到最亮通道，再混一点白，亮度随灯光亮度）
@@ -850,6 +858,7 @@ struct Keyboard3DView: NSViewRepresentable {
                 } else {
                     glowMaterials[i].transparency = 0
                     legendMaterials[i].multiply.contents = NSColor.white
+                    if decos[i]?.highlight == KeyDecoration.Highlight.none { capMaterials[i].emission.contents = NSColor.black }
                 }
             }
             let s = sideLight.map { LightSimulator.side($0, t: t) }
@@ -926,35 +935,54 @@ struct KeyboardDisplay: View {
     @AppStorage("keyboard3D") private var use3D = true
     @State private var resetToken = 0
 
+    /// hero：概览、灯光这类展示用，按设置显示 3D；flat：改键、按键测试，始终用正上方平视的键位图，字看得清、好点
+    enum Style { case hero, flat }
+
     let layout: KeyboardLayout
+    var style: Style
     var light: LightSetting?
     var sideLight: LightSetting?
     var decoration: (Int, KeyboardLayout.Key) -> KeyDecoration
     var onTap: ((Int, KeyboardLayout.Key) -> Void)?
 
-    init(layout: KeyboardLayout, light: LightSetting? = nil, sideLight: LightSetting? = nil,
+    init(layout: KeyboardLayout, style: Style = .hero, light: LightSetting? = nil, sideLight: LightSetting? = nil,
          decoration: @escaping (Int, KeyboardLayout.Key) -> KeyDecoration = { _, _ in KeyDecoration() },
          onTap: ((Int, KeyboardLayout.Key) -> Void)? = nil) {
         self.layout = layout
+        self.style = style
         self.light = light
         self.sideLight = sideLight
         self.decoration = decoration
         self.onTap = onTap
     }
 
+    /// 调试：-debugPreviewLight "模式,R,G,B" 只改预览，不写键盘（截图核对灯光效果用）
+    private var previewLight: LightSetting? {
+        guard let light, let v = UserDefaults.standard.string(forKey: "debugPreviewLight") else { return light }
+        let n = v.split(separator: ",").compactMap { UInt8($0) }
+        guard n.count == 4 else { return light }
+        var l = light
+        l.mode = n[0]; l.color = RGB(r: n[1], g: n[2], b: n[3]); l.rainbow = false; l.brightness = 4
+        return l
+    }
+
     var body: some View {
         Group {
-            if use3D {
+            if style == .flat {
+                KeyboardView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: sideLight,
+                             decoration: decoration, onTap: onTap)
+            } else if use3D {
                 // 用可伸缩的占位视图决定尺寸，再把 SCNView 盖上去：
                 // SCNView 没有固有尺寸，直接加 aspectRatio 在某些布局下会算出超高的理想高度，把整个窗口撑开
                 Color.clear
                     .aspectRatio(2.55, contentMode: .fit)
                     .overlay {
-                        Keyboard3DView(layout: layout, colorway: store.colorway, light: light, sideLight: sideLight,
+                        Keyboard3DView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: sideLight,
                                        decoration: decoration, onTap: onTap, resetToken: resetToken)
                     }
             } else {
-                KeyboardView(layout: layout, light: light, sideLight: sideLight, decoration: decoration, onTap: onTap)
+                KeyboardView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: sideLight,
+                             decoration: decoration, onTap: onTap)
             }
         }
         .overlay(alignment: .top) {
@@ -967,16 +995,18 @@ struct KeyboardDisplay: View {
                 }
                 .pickerStyle(.inline)
                 Divider()
-                Toggle("3D 模型", isOn: $use3D)
-                if use3D { Button("重置视角") { resetToken += 1 } }
+                if style == .hero {
+                    Toggle("3D 模型", isOn: $use3D)
+                    if use3D { Button("重置视角") { resetToken += 1 } }
+                }
             } label: {
                 Image(systemName: "paintpalette")
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(.secondary)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .offset(x: 14, y: -14)
+            .offset(x: 21, y: -19)
             .help("这把键盘是哪一把（决定 3D 模型的配色）、3D / 平面")
         }
     }
