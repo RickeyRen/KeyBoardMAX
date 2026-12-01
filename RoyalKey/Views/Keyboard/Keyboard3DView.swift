@@ -303,7 +303,8 @@ struct Keyboard3DView: NSViewRepresentable {
             }
 
             // 右上角：三模切换拨杆。圆角的拉丝金属底板，中间一条长槽，镀铬的圆弧拨杆倒向一侧，
-            // 另一头槽里露出一小块黄色档位标记。驱动只在有线模式下工作，拨杆画在一端
+            // 另一头槽里露出一小块黄色档位标记。实物档位：左 = 有线、中 = 2.4G、右 = 蓝牙；
+            // 驱动只在有线模式下工作，所以拨杆画在左边
             let bayX: CGFloat = 683 - W / 2, bayZ: CGFloat = 13 - D / 2
             let bayTop = rimTop + 0.4
             let bayM = pbr(p.caseTop.brightnessComponent > 0.5 ? NSColor(srgbRed: 0.47, green: 0.45, blue: 0.49, alpha: 1)
