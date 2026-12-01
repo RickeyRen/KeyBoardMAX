@@ -16,8 +16,11 @@ usage: patch_soc_fastscan.py scanstat.raw out.raw
    现在两次扫描之间不处理，后一次会冲掉前一次留下的变化，同一列两个键 1 ms 内先后变化就会丢键。
    所以扫键都走 M：先存下 18 列 changed，扫完再或回去。0x101E606 里的 `bl 扫键`（0x101E610）也改成 bl M。
 
-效果：扫描率 500 → 1000 Hz；按键处理和报告仍是每 2 ms 一次，平均按键延迟约少 1 ms
-（发现变化早 0.5 ms，去抖确认早 1 ms，等下一次处理平均多 0.5 ms）。
+4. 有线模式下，只扫键的那次也处理按键、发 USB 报告，报告也能做到每 1 ms 一次（真 1000 Hz）。
+   处理按键只在有变化时逐个处理事件，发送按“待发送”标志位写端点，多调不改变任何计时；
+   宏播放、延时按键这些按调用次数计时的函数不在这次里调。无线模式发送和计时绑在一起，保持只扫键。
+
+效果：扫描率 500 → 1000 Hz；有线模式报告间隔 2 → 1 ms。
 """
 import sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
@@ -33,7 +36,10 @@ ISR_SCAN = 0x101E610            # 0x101E606 里的 bl 扫键
 CHANGED = 0x20F74               # 18 列“待处理变化”（稳定状态 0x20F5F + 0x15）
 SLEEP = 0x20D44                 # +0x16 非 0：休眠中，原处理不扫键
 TOGGLE = ss.ms.CFG + 0xE8       # 奇偶标志，配置结构体里没人用的字节（计数器占 +0xE4..+0xE7）
-CAVE_M, CAVE_W, CAVE_END = 0x1033540, 0x1033580, 0x10335C0
+MODE, WIRED = 0x20B10, 6          # 当前模式，6 = 有线
+KEYS = 0x101948E                # 处理按键：把 changed 里的变化变成报告，只按事件动作
+SEND = 0x1014ED6                # 有线时调 0x1023704：按“待发送”标志把报告写进 USB 端点
+CAVE_M, CAVE_W, CAVE_END = 0x1033540, 0x1033580, 0x1033600
 
 
 def cave_m():
@@ -67,7 +73,10 @@ def cave_m():
 
 
 def cave_w():
-    """定时器 2 中断（1 ms）：奇偶交替，一次完整处理、一次只扫键。"""
+    """定时器 2 中断（1 ms）：奇偶交替。
+    偶数次：原处理（扫键、处理按键、发报告、所有按次数计时的逻辑，节奏仍是 2 ms）。
+    奇数次：扫键；有线模式下再处理按键（0x101948E）并发 USB 报告（0x1014ED6）。
+    宏播放（0x1016EDC）、延时按键（0x10195D4）、无线发送、各计时器只在偶数次跑。"""
     a = Asm(CAVE_W)
     a.push([4], lr=True)
     a.ldr_lit(1, TOGGLE)
@@ -82,6 +91,12 @@ def cave_w():
     a.cmp(0, 0)
     a.bne('out')
     a.bl(CAVE_M)
+    a.ldr_lit(0, MODE)
+    a.ldrb(0, 0)
+    a.cmp(0, WIRED)
+    a.bne('out')
+    a.bl(KEYS)
+    a.bl(SEND)
     a.b('out')
     a.label('full')
     a.bl(ISR)
