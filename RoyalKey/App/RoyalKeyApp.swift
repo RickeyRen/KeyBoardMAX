@@ -232,7 +232,8 @@ private struct DeviceCard: View {
             let link = store.viaReceiver ? "2.4G" : "USB"
             var parts = [link]
             if let b = store.battery, store.viaReceiver {
-                parts.append(b.state == 1 ? "充电中 \(b.level)%" : b.state == 2 ? "已充满" : "电量 \(b.level)%")
+                // 充电时电量字节不更新（实测一直是 1），只显示状态
+                parts.append(b.state == 1 ? "充电中" : b.state == 2 ? "已充满" : "电量 \(b.level)%")
             }
             if let v = store.firmwareVersionText { parts.append("固件 \(v)") }
             return parts.joined(separator: " · ")

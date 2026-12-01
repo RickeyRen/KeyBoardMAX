@@ -19,13 +19,20 @@ enum HIDError: LocalizedError {
 
 /// 键盘配置接口（UsagePage 0xFFFF / Usage 2）的收发。
 /// 所有 IO 都在一个串行队列里同步执行，保证一问一答不会交错。
+///
+/// 经 2.4G 接收器 0x25A7:0x2420（splitReply）：命令照样写 64 字节 Feature 报告，但读的时候要读 128 字节，
+/// 键盘的应答在后 64 字节（前 64 字节全 0）；应答经无线回来约要 125 ms（2026-12-01 黑色 D98 实测）。
 final class KeyboardDevice: @unchecked Sendable {
     let device: IOHIDDevice
     private let queue = DispatchQueue(label: "royalkey.hid")
     private var closed = false
+    private let splitReply: Bool
+    /// 等应答最多多少毫秒：有线几十毫秒，接收器要走一趟无线
+    private var replyTimeout: Int { splitReply ? 400 : 200 }
 
-    init(device: IOHIDDevice) {
+    init(device: IOHIDDevice, splitReply: Bool = false) {
         self.device = device
+        self.splitReply = splitReply
     }
 
     func open() -> IOReturn { IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
@@ -49,16 +56,19 @@ final class KeyboardDevice: @unchecked Sendable {
 
     private func getReport() throws -> [UInt8] {
         guard !closed else { throw HIDError.disconnected }
-        var buf = [UInt8](repeating: 0, count: Proto.packetSize)
+        let size = splitReply ? Proto.packetSize * 2 : Proto.packetSize
+        var buf = [UInt8](repeating: 0, count: size)
         var len = CFIndex(buf.count)
         let r = buf.withUnsafeMutableBufferPointer {
             IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, 0, $0.baseAddress!, &len)
         }
         guard r == kIOReturnSuccess else { throw HIDError.readFailed(r) }
+        if splitReply { return Array(buf[Proto.packetSize..<min(len, size)]) }
         return Array(buf.prefix(len))
     }
 
     private func sleepMs(_ ms: Int) { usleep(useconds_t(ms * 1000)) }
+
 
     /// 键盘写完灯效等命令后会忙一会儿，第一次发送可能失败，所以带重试。
     private func sendRetrying(_ packet: [UInt8]) throws {
@@ -79,7 +89,7 @@ final class KeyboardDevice: @unchecked Sendable {
         for _ in 0..<6 {
             try sendRetrying(packet)
             sleepMs(8)
-            for _ in 0..<8 {
+            for _ in 0..<(replyTimeout / 25) {
                 if let resp = try? getReport(), resp.first == cmd { return resp }
                 sleepMs(25)
             }
@@ -100,7 +110,13 @@ final class KeyboardDevice: @unchecked Sendable {
         while waited < timeout {
             if (try? setReport(probe)) != nil {
                 sleepMs(20)
-                if let r = try? getReport(), r.first == probe[0] { ok += 1 } else { ok = 0 }
+                var r = try? getReport()
+                if splitReply {      // 接收器要等无线回来
+                    var w = 20
+                    while r?.first != probe[0], w < replyTimeout { sleepMs(25); w += 25; r = try? getReport() }
+                    waited += w
+                }
+                if r?.first == probe[0] { ok += 1 } else { ok = 0 }
             } else {
                 ok = 0
             }
@@ -140,7 +156,7 @@ final class KeyboardDevice: @unchecked Sendable {
                 let marker = try queryLocked(Proto.query(.getRev))
                 try sendRetrying(Proto.query(.getKeyMatrix, [profile, UInt8(page)]))
                 var resp: [UInt8]?
-                for _ in 0..<20 {
+                for _ in 0..<(replyTimeout / 10) {
                     sleepMs(10)
                     if let r = try? getReport(), r != marker { resp = r; break }
                 }

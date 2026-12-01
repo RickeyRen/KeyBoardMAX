@@ -15,7 +15,15 @@ final class KeyboardStore {
         case failed(String)
     }
 
-    private(set) var status: Status = .searching
+    private(set) var status: Status = .searching { didSet { debugDump() } }
+
+    /// 调试：-debugStatusFile <路径> 时把连接状态写进这个文件（截不了图时排查连接用）
+    func debugDump(_ extra: String = "") {
+        guard let path = UserDefaults.standard.string(forKey: "debugStatusFile") else { return }
+        let line = "\(Date()) status=\(status) receiver=\(viaReceiver) waiting=\(receiverWaiting) fw=\(firmware.map { String($0, radix: 16) } ?? "-") id=\(deviceID.map(String.init) ?? "-") battery=\(battery.map { "\($0.level)/\($0.state)" } ?? "-") \(extra)\n"
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
+        else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
+    }
     private(set) var firmware: UInt16?
     private(set) var deviceID: Int?
     /// USB 序列号，用来区分几把同型号的键盘（各自记住配色）
@@ -81,7 +89,8 @@ final class KeyboardStore {
             d.close()
             device = nil
         }
-        let kd = KeyboardDevice(device: dev)
+        // 0x2420 接收器：应答在 128 字节 Feature 报告的后半
+        let kd = KeyboardDevice(device: dev, splitReply: isReceiver && (IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int) == 0x2420)
         let r = kd.open()
         guard r == kIOReturnSuccess else {
             status = .failed(String(format: "无法打开键盘（0x%08X）。如果是权限问题，请在“系统设置 → 隐私与安全性 → 输入监控”里允许本应用。", r))
@@ -95,6 +104,7 @@ final class KeyboardStore {
         serial = IOHIDDeviceGetProperty(dev, kIOHIDSerialNumberKey as CFString) as? String
         usbSpeed = IORegistryEntrySearchCFProperty(IOHIDDeviceGetService(dev), kIOServicePlane, "USBSpeed" as CFString, kCFAllocatorDefault,
                                                    IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) as? Int
+        debugDump("attach maxFeature=\(IOHIDDeviceGetProperty(dev, kIOHIDMaxFeatureReportSizeKey as CFString) as? Int ?? -1) maxOut=\(IOHIDDeviceGetProperty(dev, kIOHIDMaxOutputReportSizeKey as CFString) as? Int ?? -1) page=\(IOHIDDeviceGetProperty(dev, kIOHIDPrimaryUsagePageKey as CFString) as? Int ?? -1) usage=\(IOHIDDeviceGetProperty(dev, kIOHIDPrimaryUsageKey as CFString) as? Int ?? -1)")
         if isReceiver { startReceiverLoop() } else { Task { await reloadAll() } }
     }
 

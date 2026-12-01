@@ -11,9 +11,9 @@ final class HIDMonitor {
     /// - 0x25A7:0x2422（原厂前端配置里 Y98 / D98 用的）：配置接口和有线一样，命令原样转给键盘。还没有真机验证过。
     /// - 0x25A7:0x2420（2026-12-01 实测黑色 D98 配的是它）：没有 0xFFFF/2 接口，接口 0（键盘，UsagePage 1 / Usage 6）
     ///   带一个 64 字节无报告 ID 的 Feature 报告，原厂 iot_driver 设备表里也有这一条（Akko 等别家用）。
-    ///   试过把有线的命令原样发到这个 Feature 报告：发送、读取都成功，但连续读 1 秒都是全 0，键盘没回应，
-    ///   所以先不匹配它（否则打字时驱动一直显示“等键盘连上”）。要支持得先弄清原厂对它用什么格式。
-    static let receivers = [Match(vid: 0x25A7, pid: 0x2422, page: 0xFFFF, usage: 2)]
+    ///   命令照样写 64 字节；读的时候要读 128 字节，应答在后 64 字节（前 64 字节全 0），约 125 ms 后到（KeyboardDevice.splitReply）。
+    static let receivers = [Match(vid: 0x25A7, pid: 0x2420, page: 0x01, usage: 0x06),
+                            Match(vid: 0x25A7, pid: 0x2422, page: 0xFFFF, usage: 2)]
     static let matches: [Match] = [Match(vid: 0x3151, pid: 0x4007, page: 0xFFFF, usage: 2),
                                    Match(vid: 0x3151, pid: 0x4015, page: 0xFFFF, usage: 2)] + receivers
 
