@@ -4,16 +4,23 @@ import IOKit.hid
 /// 监听键盘配置接口的插拔。
 @MainActor
 final class HIDMonitor {
-    /// 有线 Y98：老版（yc400，0x4007）和 SoC 版（yc500，Y98/D98 都是 0x4015）。
-    /// 旧款主板的 2.4G 接收器 0x25A7:0x2422：原厂驱动里它不是“通用接收器（dongle_common）”，
-    /// 配置接口和有线一样（接口 2、UsagePage 0xFFFF、Usage 2），命令原样转发给键盘。
-    /// （0x25A7:0x2420 是 Akko 等别家键盘的接收器，不是我们的。）
-    static let receiver = (vid: 0x25A7, pid: 0x2422)
-    static let matches: [(vid: Int, pid: Int)] = [(0x3151, 0x4007), (0x3151, 0x4015), receiver]
+    struct Match { let vid: Int; let pid: Int; let page: Int; let usage: Int }
+
+    /// 有线 Y98：老版（yc400，0x4007）和 SoC 版（yc500，Y98/D98 都是 0x4015），配置接口 UsagePage 0xFFFF / Usage 2。
+    /// 旧款主板的 2.4G 接收器：
+    /// - 0x25A7:0x2422（原厂前端配置里 Y98 / D98 用的）：配置接口和有线一样，命令原样转给键盘。还没有真机验证过。
+    /// - 0x25A7:0x2420（2026-12-01 实测黑色 D98 配的是它）：没有 0xFFFF/2 接口，接口 0（键盘，UsagePage 1 / Usage 6）
+    ///   带一个 64 字节无报告 ID 的 Feature 报告，原厂 iot_driver 设备表里也有这一条（Akko 等别家用）。
+    ///   试过把有线的命令原样发到这个 Feature 报告：发送、读取都成功，但连续读 1 秒都是全 0，键盘没回应，
+    ///   所以先不匹配它（否则打字时驱动一直显示“等键盘连上”）。要支持得先弄清原厂对它用什么格式。
+    static let receivers = [Match(vid: 0x25A7, pid: 0x2422, page: 0xFFFF, usage: 2)]
+    static let matches: [Match] = [Match(vid: 0x3151, pid: 0x4007, page: 0xFFFF, usage: 2),
+                                   Match(vid: 0x3151, pid: 0x4015, page: 0xFFFF, usage: 2)] + receivers
 
     static func isReceiver(_ dev: IOHIDDevice) -> Bool {
-        (IOHIDDeviceGetProperty(dev, kIOHIDVendorIDKey as CFString) as? Int) == receiver.vid &&
-            (IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int) == receiver.pid
+        let vid = IOHIDDeviceGetProperty(dev, kIOHIDVendorIDKey as CFString) as? Int
+        let pid = IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int
+        return receivers.contains { $0.vid == vid && $0.pid == pid }
     }
 
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -25,8 +32,8 @@ final class HIDMonitor {
             [
                 kIOHIDVendorIDKey: m.vid,
                 kIOHIDProductIDKey: m.pid,
-                kIOHIDPrimaryUsagePageKey: 0xFFFF,
-                kIOHIDPrimaryUsageKey: 2,
+                kIOHIDPrimaryUsagePageKey: m.page,
+                kIOHIDPrimaryUsageKey: m.usage,
             ]
         }
         IOHIDManagerSetDeviceMatchingMultiple(manager, dicts as CFArray)
