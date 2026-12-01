@@ -12,7 +12,7 @@ STOCK = os.path.join(ROOT, 'firmware', 'stock')
 OUT = os.path.join(ROOT, 'RoyalKey', 'Resources', 'Firmware')
 PY = sys.executable
 
-OLD_VERSION = 7      # 旧款主板（634 v4.10）：救砖 + 三模切换方式 + FN 通知 + 扫键计数 + 定时器 3 独立扫键约 1090 Hz（扫键时没在扫的列悬空、按键处理不和灯效抢）
+OLD_VERSION = 10     # 旧款主板（634 v4.10）：救砖 + 三模切换方式 + FN 通知 + 扫键计数 + 1000 Hz 以上扫键（定时器 3 1500 Hz 定节拍，在灯光中断全黑的空档扫）
 SOC_VERSION = 1      # SoC 主板（909 v1.09）：救砖 + 三模切换方式 + 扫键计数 + 1 ms 扫键 / 有线 1000 Hz
 STOCK_SHA = {'634_v410.raw': '5aa44b75ada9c431fe972bcb91e8604ec04bff775dd586d923aca28ef244b6c1',
              '909_v109.raw': '26c7d8f1e2129bc192c57953d3fd3bf8057eaf844eaf057d67e42fec5c187c54'}
