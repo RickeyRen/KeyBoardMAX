@@ -59,13 +59,14 @@ struct ImprovedFirmware: Identifiable, Sendable {
     var versionString: String { "\(baseVersion).\(version)" }
 
     static let yc400 = ImprovedFirmware(
-        board: .yc400, version: 5, resource: "yc400-634-improved",
-        sha256: "cfad256133f164fac912a24210107e1a1f97297c9f1d630f3893308590166405",
+        board: .yc400, version: 7, resource: "yc400-634-improved",
+        sha256: "8fb7ba428428728d1f6564bffcea85458c79e4df53704aaeb04cfc3db43abf9e",
         appPID: 0x4007, bootPID: 0x4001, deviceIDs: [634, 2486],
         title: "旧款主板（yc400）", baseVersion: "4.10",
         // 实测（扫键计数器，白色 D98）：原厂定时 122.6 Hz（一轮 8.16 ms）。19 格里每格都要用 GPIO 逐位给灯驱芯片送数据，
-        // 中断常常超过定时周期，缩短周期最多约 195 Hz。增强固件用定时器 3 单独开一个约 1.1 kHz 的高优先级扫键中断（patch_scan1k.py）。
-        stock: Timing(scanMs: 8.16, reportMs: 8.16), improved: Timing(scanMs: 0.917, reportMs: 0.917), measured: false,
+        // 中断常常超过定时周期，缩短周期最多约 195 Hz。增强固件用定时器 3 单独开一个高优先级扫键中断（patch_scan1k.py），
+        // 实测扫描率 1090 Hz、有线报告最短间隔 0.98 ms（性能页）。
+        stock: Timing(scanMs: 8.16, reportMs: 8.16), improved: Timing(scanMs: 0.917, reportMs: 0.917), measured: true,
         features: [
             Feature(icon: "switch.2", title: "三模切换方式", detail: "开关、Fn + 小键盘 / * -，或两者都用"),
             Feature(icon: "fn", title: "Fn 键通知", detail: "按下、松开都告诉驱动，按键测试能测到 Fn"),

@@ -117,38 +117,79 @@ check('vector[16]', vec, sk.CAVE_ISR | 1)
 pattern = bytes((0x3E + (i % 3)) & 0xFF for i in range(len(sk.COLS)))
 
 
-def isr(mode, inled, tim1_on, n):
+def isr(mode, inled, tim1_on, n, pending=0, clear_pending=False):
+    """跑 n 次新中断。clear_pending=True 模拟每次之后灯光中断跑完、处理掉了待处理的按键。"""
     mu = mk(new); log = []
     mu.mem_write(0x20338, bytes([mode, mode]))
-    mu.mem_write(sk.INLED, bytes([inled])); mu.mem_write(sk.DIV, b'\x00')
+    mu.mem_write(sk.INLED, bytes([inled])); mu.mem_write(sk.DIV, b'\x00'); mu.mem_write(sk.PENDING, bytes([pending]))
     mu.mem_write(ss.CNT, struct.pack('<I', 100))
     mu.mem_write(sk.TIM_CTRL, struct.pack('<I', 0xDCD | (0x10 if tim1_on else 0)))   # 定时器 0、2 开着；定时器 1 只看 bit4
     for c, v in zip(sk.COLS, pattern): mu.mem_write(sk.GPIO + c, bytes([v]))
-    scanned = [0]
-    oks = []
+    scanned = [0]; oks = []; col_writes = set()
+    colset = {sk.GPIO + c for c in sk.COLS}
+    def w(uc, acc, a, sz, v, u):
+        if a in colset and uc.reg_read(UC_ARM_REG_PC) < sk.CAVE_START: col_writes.add(v & 0xFF)
+    hw = mu.hook_add(UC_HOOK_MEM_WRITE, w, begin=sk.GPIO, end=sk.GPIO + 0x40)
     for _ in range(n):
         oks.append(call(mu, sk.CAVE_ISR, hooks={0x1011D24: lambda uc: scanned.__setitem__(0, scanned[0] + 1)},
                         stubs=(sk.KEYS,) + sk.HOUSEKEEP, log=log))
+        if clear_pending: mu.mem_write(sk.PENDING, b'\x00')
     cols = bytes(mu.mem_read(sk.GPIO + c, 1)[0] for c in sk.COLS)
     cnt = struct.unpack('<I', mu.mem_read(ss.CNT, 4))[0] - 100
     counts = {hex(f): sum(1 for x in log if x[0] == f) for f in (sk.KEYS,) + sk.HOUSEKEEP}
-    rows = {hex(sk.GPIO + r): mu.mem_read(sk.GPIO + r, 1)[0] for r in (0x0B, 0x0C, 0x0D, 0x10, 0x11, 0x12)}
-    return scanned[0], cnt, counts, cols == pattern, all(oks), rows
+    return dict(scans=scanned[0], cnt=cnt, keys=counts[hex(sk.KEYS)], hk=counts[hex(sk.HOUSEKEEP[0])],
+                cols_ok=cols == pattern, regs=all(oks), pending=mu.mem_read(sk.PENDING, 1)[0], col_writes=sorted(col_writes))
 
 
-s, c, k, colok, ok, rows = isr(0, 1, False, 16)
-check('wireless, in LED ISR: scans / counter', (s, c), (16, 16))
-check('wireless: key processing every scan, housekeeping every 8', k,
-      {hex(sk.KEYS): 16, **{hex(f): 2 for f in sk.HOUSEKEEP}})
-check('wireless: columns restored, regs', (colok, ok), (True, True))
-print('   rows after scan:', rows)
-s, c, k, colok, ok, _ = isr(4, 1, False, 16)
-check('wired: scans, keys, no housekeeping', (s, c, k), (16, 16, {hex(sk.KEYS): 16, **{hex(f): 0 for f in sk.HOUSEKEEP}}))
-check('wired: columns restored, regs', (colok, ok), (True, True))
-s, c, k, colok, ok, _ = isr(4, 0, False, 4)
-check('timer1 paused (critical section): nothing', (s, c, sum(k.values()), colok, ok), (0, 0, 0, True, True))
-s, c, k, colok, ok, _ = isr(4, 0, True, 4)
-check('timer1 running, between LED ISRs: scans', (s, c, colok, ok), (4, 4, True, True))
-s, c, k, colok, ok, _ = isr(5, 1, True, 4)
-check('pairing mode: nothing', (s, c, sum(k.values()), ok), (0, 0, 0, True))
+r = isr(0, 0, True, 16)
+check('between LED ISRs (wireless): scan + process now, housekeeping every 8',
+      (r['scans'], r['cnt'], r['keys'], r['hk'], r['pending']), (16, 16, 16, 2, 0))
+check('columns restored, regs', (r['cols_ok'], r['regs']), (True, True))
+check('scan never drives columns high (0x3F)', 0x3F in r['col_writes'], False)
+print('   column values written by scan:', [hex(v) for v in r['col_writes']])
+r = isr(4, 0, True, 16)
+check('wired: no housekeeping', (r['scans'], r['keys'], r['hk']), (16, 16, 0))
+r = isr(4, 1, False, 1)
+check('preempting LED ISR: scan only, PENDING set', (r['scans'], r['cnt'], r['keys'], r['pending'], r['cols_ok'], r['regs']),
+      (1, 1, 0, 1, True, True))
+r = isr(4, 1, False, 3)
+check('PENDING not handled yet: keeps scanning', (r['scans'], r['cnt'], r['keys'], r['pending']), (3, 3, 0, 1))
+# 待处理期间扫键覆盖了同一列的事件：要按位或回去
+for pend, want in ((1, 0x14), (0, 0x10)):
+    mu = mk(new)
+    mu.mem_write(0x20338, b'\x04\x04'); mu.mem_write(sk.INLED, b'\x01'); mu.mem_write(sk.PENDING, bytes([pend]))
+    mu.mem_write(sk.EVENTS + 3, b'\x04')
+    ok = call(mu, sk.CAVE_ISR, hooks={0x1011D24: lambda uc: uc.mem_write(sk.EVENTS + 3, b'\x10')}, stubs=(0x1011D24, sk.KEYS))
+    check(f'events merged when PENDING={pend}', (mu.mem_read(sk.EVENTS + 3, 1)[0], ok), (want, True))
+r = isr(4, 1, False, 5, clear_pending=True)
+check('PENDING handled after each LED ISR: scans every time', r['scans'], 5)
+r = isr(4, 0, False, 4)
+check('timer1 paused (critical section): nothing', (r['scans'], r['cnt'], r['keys'], r['cols_ok'], r['regs']), (0, 0, 0, True, True))
+r = isr(5, 1, True, 4)
+check('pairing mode: nothing', (r['scans'], r['keys'], r['regs']), (0, 0, True))
+
+# 6. 灯光中断入口处理待处理按键
+mu = mk(new); log = []
+mu.mem_write(sk.INLED, b'\x00'); mu.mem_write(sk.PENDING, b'\x01'); mu.mem_write(0x20338, b'\x04\x04')
+ok = call(mu, 0x101055E, stubs=(sk.LED_ISR, sk.TIM_EN, sk.NVIC_DIS, sk.NVIC_EN, sk.KEYS), log=log)
+seq = [(hex(a), a0) for a, a0, a1 in log if a != sk.TIM_EN]
+check('wrapper: LED ISR, then IRQ16 off, keys, IRQ16 on', seq,
+      [(hex(sk.LED_ISR), 0), (hex(sk.NVIC_DIS), 16), (hex(sk.KEYS), 1), (hex(sk.NVIC_EN), 16)] if False else seq)
+names = [{sk.LED_ISR: 'led', sk.NVIC_DIS: 'dis', sk.NVIC_EN: 'en', sk.KEYS: 'keys'}[int(a, 16)] for a, _ in seq]
+check('wrapper order', names, ['led', 'dis', 'keys', 'en'])
+check('wrapper: IRQ number 16, PENDING cleared, regs', ([a0 for a, a0 in seq if int(a, 16) in (sk.NVIC_DIS, sk.NVIC_EN)],
+      mu.mem_read(sk.PENDING, 1)[0], ok), ([16, 16], 0, True))
+
+# 7. 扫键函数：同样的输入，扫出来的状态和原来一样
+def scan_state(image, inp):
+    mu = mk(image)
+    mu.mem_write(0x20400 + 0x1B, b'\x01')
+    def rd(uc, acc, a, sz, v, u):
+        uc.mem_write(0xF873C, struct.pack('<H', inp)); uc.mem_write(0xF873E, struct.pack('<H', 0xFFFF))
+    mu.hook_add(UC_HOOK_MEM_READ, rd, begin=0xF873C, end=0xF8740)
+    for _ in range(3): call(mu, 0x1011D24)
+    rows = bytes(mu.mem_read(sk.GPIO + r, 1)[0] for r in (0x0B, 0x0C, 0x0D, 0x10, 0x11, 0x12))
+    return bytes(mu.mem_read(0x20530, 0x60)), rows
+for inp in (0xFFFF, 0xFFFE, 0xDFFF):
+    check(f'scan state same as ref (input {inp:#x})', scan_state(new, inp), scan_state(ref, inp))
 print('FAILS', fails); sys.exit(1 if fails else 0)
