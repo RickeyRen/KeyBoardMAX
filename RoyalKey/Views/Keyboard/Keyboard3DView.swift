@@ -51,11 +51,18 @@ struct Keyboard3DView: NSViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject {
-        // 尺寸单位 = 布局单位（1u 键距 37.4 ≈ 19.05 mm）
-        static let capH: CGFloat = 15, capLift: CGFloat = 4, travel: CGFloat = 6.5
-        static let growW: CGFloat = 10, growD: CGFloat = 7.5
-        static let insetSide: CGFloat = 4.2, insetBack: CGFloat = 3, insetFront: CGFloat = 5.5
-        static let pad: CGFloat = 20
+        // 尺寸单位 = 布局单位（1u 键距 37.4 ≈ 19.05 mm，1 mm ≈ 1.96）
+        static let travel: CGFloat = 6.5
+        /// 键帽底边比布局里的键大多少（1u 键在布局里是 28，键帽底边 36，键缝约 1.4）
+        static let grow: CGFloat = 8
+        /// 键帽顶面相对底边的收缩（Cherry 高度：顶面比底边窄一圈，并略微靠后）
+        static let insetSide: CGFloat = 5.4, insetBack: CGFloat = 3.4, insetFront: CGFloat = 6.4
+        /// 外壳边框：左右、后、前
+        static let padSide: CGFloat = 13, padBack: CGFloat = 13, padFront: CGFloat = 15
+        /// 外壳顶面、底面、键帽底边的高度
+        static let rimTop: CGFloat = 8, caseBottom: CGFloat = -21, capBase: CGFloat = 8.6
+        /// 键盘后部抬高的角度（脚撑）
+        static let tiltDeg: CGFloat = 4
 
         let layout: KeyboardLayout
         let scene = SCNScene()
@@ -72,8 +79,10 @@ struct Keyboard3DView: NSViewRepresentable {
 
         private let simulator: LightSimulator
         private var keyNodes: [SCNNode] = []
+        private var baseY: [CGFloat] = []
         private var capMaterials: [SCNMaterial] = []
         private var legendMaterials: [SCNMaterial] = []
+        private var legendSizes: [CGSize] = []
         private var glowMaterials: [SCNMaterial] = []
         private var sideMaterials: [SCNMaterial] = []
         private var decos: [DecoKey?] = []
@@ -83,7 +92,7 @@ struct Keyboard3DView: NSViewRepresentable {
         private var monitor: Any?
         private var timer: Timer?
         private var imageCache: [String: NSImage] = [:]
-        private var yaw: CGFloat = 0, pitch: CGFloat = 54
+        private var yaw: CGFloat = 0, pitch: CGFloat = 42
 
         struct DecoKey: Equatable {
             var highlight: KeyDecoration.Highlight
@@ -110,42 +119,54 @@ struct Keyboard3DView: NSViewRepresentable {
             cam.fieldOfView = 26
             cam.zNear = 20
             cam.zFar = 6000
+            // HDR + 轻微泛光：背光和小屏发亮时更像真的。
+            // 没开屏幕空间环境光遮蔽（SSAO）：它在键帽侧面产生条纹噪点，改用键帽根部的顶点颜色压暗
+            cam.wantsHDR = true
+            cam.wantsExposureAdaptation = false
+            cam.bloomIntensity = 0.55
+            cam.bloomThreshold = 1.1
+            cam.bloomBlurRadius = 6
             cameraNode.camera = cam
-            cameraNode.position = SCNVector3(0, 0, ((W + Self.pad * 2) * 0.6) / tan(13 * .pi / 180))
+            cameraNode.position = SCNVector3(0, 0, ((W + Self.padSide * 2) * 0.54) / tan(13 * .pi / 180))
             pivot.addChildNode(cameraNode)
             pivot.position = SCNVector3(0, 4, 6)
             resetView(animated: false)
 
+            // 主光：左上方的柔光箱，投出柔和阴影
             let sun = SCNLight()
             sun.type = .directional
-            sun.intensity = 620
+            sun.intensity = 900
             sun.castsShadow = true
             sun.shadowMode = .deferred
-            sun.shadowRadius = 6
-            sun.shadowSampleCount = 16
-            sun.shadowColor = NSColor.black.withAlphaComponent(0.55)
-            sun.orthographicScale = 520
+            sun.shadowRadius = 5
+            sun.shadowSampleCount = 24
+            sun.shadowColor = NSColor.black.withAlphaComponent(0.5)
+            sun.orthographicScale = 480
             sun.zFar = 3000
-            sun.shadowMapSize = CGSize(width: 2048, height: 2048)
+            sun.shadowMapSize = CGSize(width: 4096, height: 4096)
+            sun.shadowBias = 8
             let sunNode = SCNNode()
             sunNode.light = sun
-            sunNode.position = SCNVector3(-300, 900, 500)
+            sunNode.position = SCNVector3(-380, 900, 420)
             sunNode.look(at: SCNVector3(0, 0, 0))
             scene.rootNode.addChildNode(sunNode)
 
-            let amb = SCNLight()
-            amb.type = .ambient
-            amb.intensity = 90
-            let ambNode = SCNNode()
-            ambNode.light = amb
-            scene.rootNode.addChildNode(ambNode)
+            // 补光：右前方，提亮前脸和键帽正面
+            let fill = SCNLight()
+            fill.type = .directional
+            fill.intensity = 260
+            let fillNode = SCNNode()
+            fillNode.light = fill
+            fillNode.position = SCNVector3(500, 260, 900)
+            fillNode.look(at: SCNVector3(0, 0, 0))
+            scene.rootNode.addChildNode(fillNode)
 
             scene.lightingEnvironment.contents = Self.environmentImage()
-            scene.lightingEnvironment.intensity = 0.55
+            scene.lightingEnvironment.intensity = 1.1
         }
 
         func resetView(animated: Bool) {
-            yaw = 0; pitch = 54
+            yaw = 0; pitch = 42
             SCNTransaction.begin()
             SCNTransaction.animationDuration = animated ? 0.35 : 0
             applyView()
@@ -158,17 +179,33 @@ struct Keyboard3DView: NSViewRepresentable {
 
         // MARK: 建模
 
+        /// Cherry 高度的分排：每排键帽高度和顶面倾角不同（正 = 顶面朝向用户）
+        private static func row(_ k: KeyboardLayout.Key) -> (h: CGFloat, angle: CGFloat) {
+            switch k.y {
+            case ..<20: (18.6, 8)       // F 区
+            case ..<60: (17.2, 6)       // 数字排
+            case ..<100: (15.4, 2.5)    // Q 排
+            case ..<140: (14.4, 0)      // A 排
+            case ..<185: (14.8, -4)     // Z 排
+            default: (15.0, -5)         // 底排（Cherry 用 R4）
+            }
+        }
+
         func build(_ cw: KeyboardColorway) {
             colorway = cw
             let p = cw.palette
             root.childNodes.forEach { $0.removeFromParentNode() }
-            keyNodes = []; capMaterials = []; legendMaterials = []; glowMaterials = []; sideMaterials = []
+            scene.rootNode.childNodes.filter { $0.name == "floor" }.forEach { $0.removeFromParentNode() }
+            keyNodes = []; baseY = []; capMaterials = []; legendMaterials = []; legendSizes = []
+            glowMaterials = []; sideMaterials = []
             decos = Array(repeating: nil, count: layout.keys.count)
             down = Array(repeating: false, count: layout.keys.count)
             imageCache = [:]
 
-            let cw_ = W + Self.pad * 2, cd = D + Self.pad * 2
-            let rimTop: CGFloat = 9, caseBottom: CGFloat = -30
+            let rimTop = Self.rimTop, caseBottom = Self.caseBottom
+            let caseW = W + Self.padSide * 2, caseD = D + Self.padBack + Self.padFront
+            let caseZ = (Self.padFront - Self.padBack) / 2          // 外壳中心相对键区中心的偏移
+            let frontZ = caseZ + caseD / 2
 
             func pbr(_ color: NSColor, rough: CGFloat, metal: CGFloat = 0) -> SCNMaterial {
                 let m = SCNMaterial()
@@ -178,47 +215,160 @@ struct Keyboard3DView: NSViewRepresentable {
                 m.metalness.contents = metal
                 return m
             }
-            func box(_ w: CGFloat, _ h: CGFloat, _ l: CGFloat, chamfer: CGFloat, _ m: SCNMaterial, at pos: SCNVector3) -> SCNNode {
-                let g = SCNBox(width: w, height: h, length: l, chamferRadius: chamfer)
+            func add(_ g: SCNGeometry, _ m: SCNMaterial, at pos: SCNVector3, euler: SCNVector3 = SCNVector3Zero, parent: SCNNode? = nil) -> SCNNode {
                 g.materials = [m]
                 let n = SCNNode(geometry: g)
                 n.position = pos
-                root.addChildNode(n)
+                n.eulerAngles = euler
+                (parent ?? root).addChildNode(n)
                 return n
             }
 
-            // 外壳：上半（围住键帽的边框）+ 底部一圈撞色
-            let top = pbr(p.caseTop, rough: 0.42)
-            let base = pbr(p.caseBase, rough: 0.35, metal: cw == .y98Yellow ? 0.6 : 0)
-            _ = box(cw_, rimTop - caseBottom - 12, cd, chamfer: 7, top, at: SCNVector3(0, (rimTop + caseBottom + 12) / 2 - 0.01, 0))
-            _ = box(cw_ + 3, 13, cd + 3, chamfer: 5, base, at: SCNVector3(0, caseBottom + 6.5, 0))
-            // 键区下沉：一块略高于外壳顶面之下的定位板，四周留边框
-            let plate = pbr(p.plate, rough: 0.7)
-            let well = box(W + 16, 1, D + 16, chamfer: 0, plate, at: SCNVector3(0, rimTop - 0.4, 0))
-            well.geometry?.firstMaterial?.readsFromDepthBuffer = true
-            // 真正的“坑”用一圈边框盖在定位板上方来表现
-            let rimH: CGFloat = 5
-            for (w, l, x, z) in [(cw_ - 6, (Self.pad - 8), 0.0, -(cd / 2 - (Self.pad - 8) / 2 - 3)),
-                                 (cw_ - 6, (Self.pad - 8), 0.0, cd / 2 - (Self.pad - 8) / 2 - 3),
-                                 ((Self.pad - 8), cd - 6, -(cw_ / 2 - (Self.pad - 8) / 2 - 3), 0.0),
-                                 ((Self.pad - 8), cd - 6, cw_ / 2 - (Self.pad - 8) / 2 - 3, 0.0)] {
-                _ = box(w, rimH, l, chamfer: 2, top, at: SCNVector3(x, rimTop + rimH / 2 - 0.5, z))
+            // ── 外壳 ──
+            // D98 是阳极氧化铝框，Y98 是磨砂外壳
+            let shell = cw.isD98 ? pbr(p.caseTop, rough: 0.36, metal: 0.55) : pbr(p.caseTop, rough: 0.5)
+            let r: CGFloat = 9
+            let outer = Self.roundedRect(CGRect(x: -caseW / 2, y: -caseD / 2, width: caseW, height: caseD), r)
+            // 上沿一圈：外轮廓减去键区开口，顶边倒圆
+            let open = CGRect(x: -W / 2 - 3, y: -D / 2 - 3 + caseZ, width: W + 6, height: D + 6)   // 路径 y = -z
+            let rimH: CGFloat = 7
+            let ring = outer.copy() as! NSBezierPath
+            ring.append(Self.roundedRect(open, 4).reversed)
+            ring.windingRule = .evenOdd
+            let rimShape = SCNShape(path: ring, extrusionDepth: rimH)
+            rimShape.chamferMode = .front
+            rimShape.chamferRadius = 2.6
+            rimShape.chamferProfile = Self.roundProfile
+            _ = add(rimShape, shell, at: SCNVector3(0, rimTop - rimH / 2, caseZ), euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
+            // 下半实心，底边倒圆
+            let bodyH = rimTop - rimH - caseBottom
+            let bodyShape = SCNShape(path: outer, extrusionDepth: bodyH)
+            bodyShape.chamferMode = .back
+            bodyShape.chamferRadius = 2.6
+            bodyShape.chamferProfile = Self.roundProfile
+            _ = add(bodyShape, shell, at: SCNVector3(0, caseBottom + bodyH / 2, caseZ), euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
+            // 定位板（轴体露出来的那层），在键缝里能看到
+            let plate = pbr(p.plate, rough: 0.6)
+            _ = add(SCNBox(width: W + 6, height: 1, length: D + 6, chamferRadius: 0), plate, at: SCNVector3(0, rimTop - rimH + 0.6, 0))
+
+            // 前脸：散热槽 + ROYALAXE 字样
+            let faceH = rimTop - caseBottom - 6
+            let engrave = p.caseTop.blended(withFraction: 0.45, of: p.caseTop.brightnessComponent > 0.5 ? .black : .white) ?? .gray
+            let faceM = SCNMaterial()
+            faceM.lightingModel = .physicallyBased
+            faceM.diffuse.contents = Self.frontFaceImage(width: caseW - 30, height: faceH, color: engrave)
+            faceM.roughness.contents = 0.6
+            faceM.writesToDepthBuffer = false
+            let face = add(SCNPlane(width: caseW - 30, height: faceH), faceM,
+                           at: SCNVector3(0, (rimTop + caseBottom) / 2 - 0.5, frontZ + 0.12))
+            face.castsShadow = false
+
+            // 前角的转角件：圆形螺丝孔（Y98 粉/黄是撞色件）
+            let cornerM = cw.isD98 ? pbr(p.caseTop.blended(withFraction: 0.08, of: .black) ?? p.caseTop, rough: 0.3, metal: 0.65)
+                                   : pbr(p.caseBase, rough: 0.4)
+            let holeM = pbr(NSColor(white: 0.06, alpha: 1), rough: 0.5)
+            let ringM = pbr(NSColor(white: 0.55, alpha: 1), rough: 0.25, metal: 1)
+            for sx in [-1.0, 1.0] as [CGFloat] {
+                let cx = sx * (caseW / 2 - 11), cy = (rimTop + caseBottom) / 2 - 1
+                let cap = SCNCylinder(radius: 7.5, height: 2.2)
+                cap.radialSegmentCount = 48
+                _ = add(cap, cornerM, at: SCNVector3(cx, cy, frontZ + 0.6), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
+                let rim = SCNTorus(ringRadius: 3.6, pipeRadius: 0.8)
+                rim.ringSegmentCount = 40
+                _ = add(rim, ringM, at: SCNVector3(cx, cy, frontZ + 1.7), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
+                let hole = SCNCylinder(radius: 2.9, height: 0.6)
+                _ = add(hole, holeM, at: SCNVector3(cx, cy, frontZ + 1.5), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
             }
 
-            // 右上角的小屏
-            let glass = pbr(NSColor(white: 0.03, alpha: 1), rough: 0.08)
-            _ = box(60, 5, 26, chamfer: 2, glass, at: SCNVector3(683 - W / 2, rimTop + 2.5, 14 - D / 2))
+            // 侧面：D98 的镂空窗，Y98 是光面
+            if cw.isD98 {
+                let winM = pbr(p.caseTop.blended(withFraction: 0.55, of: .black) ?? .darkGray, rough: 0.5, metal: 0.3)
+                for sx in [-1.0, 1.0] as [CGFloat] {
+                    for (i, z) in ([-62, -10, 42] as [CGFloat]).enumerated() {
+                        let len: CGFloat = i == 1 ? 30 : 36
+                        let n = add(SCNBox(width: 1.2, height: 8, length: len, chamferRadius: 0.6), winM,
+                                    at: SCNVector3(sx * (caseW / 2 - 0.4), (rimTop + caseBottom) / 2 - 1, caseZ + z))
+                        n.castsShadow = false
+                    }
+                }
+            }
 
-            // 侧灯：左右两条光带
-            for sx in [-1.0, 1.0] {
+            // 右上角：嵌在凹槽里的小屏和拨轮
+            let bay = pbr(p.caseTop.blended(withFraction: 0.25, of: .black) ?? p.caseTop, rough: 0.4, metal: cw.isD98 ? 0.5 : 0)
+            let bayX: CGFloat = 683 - W / 2, bayZ: CGFloat = 14 - D / 2
+            _ = add(SCNBox(width: 62, height: 3, length: 27, chamferRadius: 2.5), bay, at: SCNVector3(bayX, rimTop - 1.2, bayZ))
+            let glass = SCNMaterial()
+            glass.lightingModel = .physicallyBased
+            glass.diffuse.contents = NSColor(white: 0.02, alpha: 1)
+            glass.roughness.contents = 0.06
+            glass.metalness.contents = 0
+            glass.emission.contents = Self.screenImage()
+            glass.emission.intensity = 0.9
+            _ = add(SCNBox(width: 34, height: 1.6, length: 21, chamferRadius: 1.2), glass, at: SCNVector3(bayX - 11, rimTop + 0.4, bayZ))
+            let knurl = pbr(NSColor(white: 0.72, alpha: 1), rough: 0.22, metal: 1)
+            let wheel = SCNCylinder(radius: 6.5, height: 14)
+            wheel.radialSegmentCount = 36
+            _ = add(wheel, knurl, at: SCNVector3(bayX + 18, rimTop + 1.2, bayZ), euler: SCNVector3(0, 0, CGFloat.pi / 2))
+            for dx in stride(from: CGFloat(-6), through: 6, by: 2) {
+                let groove = SCNTorus(ringRadius: 6.5, pipeRadius: 0.35)
+                _ = add(groove, holeM, at: SCNVector3(bayX + 18 + dx, rimTop + 1.2, bayZ), euler: SCNVector3(0, 0, CGFloat.pi / 2))
+            }
+
+            // 侧灯：左右下沿两条光带
+            for sx in [-1.0, 1.0] as [CGFloat] {
                 let m = SCNMaterial()
                 m.lightingModel = .constant
                 m.diffuse.contents = NSColor.black
                 m.emission.contents = NSColor.black
-                let n = box(3, 6, cd - 50, chamfer: 1.5, m, at: SCNVector3(sx * (cw_ / 2 + 0.2), -6, 0))
+                let n = add(SCNBox(width: 1.4, height: 3, length: caseD - 70, chamferRadius: 0.7), m,
+                            at: SCNVector3(sx * (caseW / 2 - 0.2), caseBottom + 5, caseZ))
                 n.castsShadow = false
                 sideMaterials.append(m)
             }
+
+            // ── 键帽 ──
+            for (i, k) in layout.keys.enumerated() {
+                let w = k.w + Self.grow, d = k.h + Self.grow
+                let (h, angle) = Self.row(k)
+                let accent = KeyboardColorway.isAccent(k)
+                let capM = pbr(accent ? p.accentCap : p.alphaCap, rough: 0.68)
+                let mesh = Self.capMesh(w: w, d: d, h: h, angle: angle)
+                let y0 = Self.capBase
+                let node = add(mesh.cap, capM, at: SCNVector3(k.x + k.w / 2 - W / 2, y0, k.y + k.h / 2 - D / 2))
+                node.name = "key:\(i)"
+                keyNodes.append(node)
+                baseY.append(y0)
+                capMaterials.append(capM)
+
+                // 字符：贴在顶面曲面上的一层（和顶面同形，抬高一点点）
+                let lm = SCNMaterial()
+                lm.lightingModel = p.sideLegends ? .constant : .physicallyBased
+                lm.roughness.contents = 0.68
+                lm.diffuse.contents = NSColor.clear
+                lm.writesToDepthBuffer = false
+                lm.transparencyMode = .aOne
+                let ln = add(mesh.top, lm, at: SCNVector3Zero, parent: node)
+                ln.castsShadow = false
+                ln.renderingOrder = 5
+                legendMaterials.append(lm)
+                legendSizes.append(mesh.topSize)
+
+                // 轴下的灯
+                let gm = Self.glowMaterial()
+                // 灯在外壳上沿以下，边缘的光会被边框挡住，不会溢到外壳顶面
+                let gn = add(SCNPlane(width: w + 12, height: d + 12), gm,
+                             at: SCNVector3(node.position.x, rimTop - 0.8, node.position.z),
+                             euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
+                gn.castsShadow = false
+                glowMaterials.append(gm)
+            }
+
+            // 后部抬高：绕外壳前下沿旋转，前沿贴着桌面
+            let a = Self.tiltDeg * .pi / 180
+            let pivotPt = SIMD2<Double>(Double(caseBottom), Double(frontZ))   // (y, z)
+            let rotated = SIMD2<Double>(pivotPt.x * cos(a) - pivotPt.y * sin(a), pivotPt.x * sin(a) + pivotPt.y * cos(a))
+            root.eulerAngles = SCNVector3(a, 0, 0)
+            root.position = SCNVector3(0, pivotPt.x - rotated.x, pivotPt.y - rotated.y)
 
             // 桌面：只接收阴影
             let floor = SCNPlane(width: 4000, height: 4000)
@@ -226,60 +376,23 @@ struct Keyboard3DView: NSViewRepresentable {
             fm.lightingModel = .shadowOnly
             floor.materials = [fm]
             let fn = SCNNode(geometry: floor)
+            fn.name = "floor"
             fn.eulerAngles.x = -.pi / 2
-            fn.position.y = caseBottom
-            root.addChildNode(fn)
+            fn.position.y = caseBottom - 0.2
+            scene.rootNode.addChildNode(fn)
+        }
 
-            // 键帽
-            for (i, k) in layout.keys.enumerated() {
-                let w = k.w + Self.growW, d = k.h + Self.growD
-                let accent = KeyboardColorway.isAccent(k)
-                let capM = pbr(accent ? p.accentCap : p.alphaCap, rough: 0.58)
-                capM.isDoubleSided = true
-                let node = SCNNode(geometry: Self.capGeometry(w: w, d: d, h: Self.capH, material: capM))
-                node.name = "key:\(i)"
-                node.position = SCNVector3(k.x + k.w / 2 - W / 2, rimTop + Self.capLift, k.y + k.h / 2 - D / 2)
-                root.addChildNode(node)
-                keyNodes.append(node)
-                capMaterials.append(capM)
+        private static let roundProfile: NSBezierPath = {
+            let p = NSBezierPath()
+            p.move(to: CGPoint(x: 0, y: 1))
+            p.appendArc(withCenter: CGPoint(x: 1, y: 1), radius: 1, startAngle: 180, endAngle: 270)
+            return p
+        }()
 
-                // 字符
-                let lm = SCNMaterial()
-                lm.lightingModel = .constant
-                lm.diffuse.contents = NSColor.clear
-                lm.isDoubleSided = true
-                lm.writesToDepthBuffer = false
-                let topW = w - Self.insetSide * 2, topD = d - Self.insetBack - Self.insetFront
-                let lp: SCNPlane
-                let ln: SCNNode
-                if p.sideLegends {
-                    let slant = sqrt(Self.capH * Self.capH + Self.insetFront * Self.insetFront)
-                    lp = SCNPlane(width: topW, height: slant * 0.78)
-                    ln = SCNNode(geometry: lp)
-                    ln.eulerAngles.x = -atan(Self.insetFront / Self.capH)
-                    ln.position = SCNVector3(0, Self.capH / 2 + 0.2, d / 2 - Self.insetFront / 2 + 0.25)
-                } else {
-                    lp = SCNPlane(width: topW, height: topD)
-                    ln = SCNNode(geometry: lp)
-                    ln.eulerAngles.x = -.pi / 2
-                    ln.position = SCNVector3(0, Self.capH + 0.12, (Self.insetBack - Self.insetFront) / 2)
-                }
-                lp.materials = [lm]
-                ln.castsShadow = false
-                node.addChildNode(ln)
-                legendMaterials.append(lm)
-
-                // 轴下的灯
-                let gm = Self.glowMaterial()
-                let gp = SCNPlane(width: w + 16, height: d + 16)
-                gp.materials = [gm]
-                let gn = SCNNode(geometry: gp)
-                gn.eulerAngles.x = -.pi / 2
-                gn.position = SCNVector3(node.position.x, rimTop + 0.4, node.position.z)
-                gn.castsShadow = false
-                root.addChildNode(gn)
-                glowMaterials.append(gm)
-            }
+        private static func roundedRect(_ r: CGRect, _ radius: CGFloat) -> NSBezierPath {
+            let p = NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius)
+            p.flatness = 0.2
+            return p
         }
 
         private static func glowMaterial() -> SCNMaterial {
@@ -302,35 +415,157 @@ struct Keyboard3DView: NSViewRepresentable {
             return true
         }
 
+        /// 影棚环境：深色地面、浅灰墙面、顶上两块柔光箱，给键帽和铝框打出柔和的高光
         private static func environmentImage() -> NSImage {
-            NSImage(size: CGSize(width: 256, height: 128), flipped: false) { r in
-                NSGradient(colors: [NSColor(white: 0.12, alpha: 1), NSColor(white: 0.45, alpha: 1), NSColor(white: 1, alpha: 1)])?
-                    .draw(in: r, angle: 90)
+            NSImage(size: CGSize(width: 512, height: 256), flipped: true) { r in
+                NSGradient(colors: [NSColor(white: 0.75, alpha: 1), NSColor(white: 0.42, alpha: 1), NSColor(white: 0.1, alpha: 1)],
+                           atLocations: [0, 0.48, 1], colorSpace: .sRGB)?.draw(in: r, angle: 90)
+                NSColor(white: 1, alpha: 1).setFill()
+                NSBezierPath(roundedRect: CGRect(x: 60, y: 22, width: 150, height: 46), xRadius: 14, yRadius: 14).fill()
+                NSColor(white: 0.9, alpha: 1).setFill()
+                NSBezierPath(roundedRect: CGRect(x: 300, y: 30, width: 120, height: 36), xRadius: 12, yRadius: 12).fill()
                 return true
             }
         }
 
-        /// 上小下大的键帽（四棱台），顶面略靠后，每个面单独的法线
-        private static func capGeometry(w: CGFloat, d: CGFloat, h: CGFloat, material: SCNMaterial) -> SCNGeometry {
-            let b = [SCNVector3(-w / 2, 0, -d / 2), SCNVector3(w / 2, 0, -d / 2), SCNVector3(w / 2, 0, d / 2), SCNVector3(-w / 2, 0, d / 2)]
-            let t = [SCNVector3(-w / 2 + insetSide, h, -d / 2 + insetBack), SCNVector3(w / 2 - insetSide, h, -d / 2 + insetBack),
-                     SCNVector3(w / 2 - insetSide, h, d / 2 - insetFront), SCNVector3(-w / 2 + insetSide, h, d / 2 - insetFront)]
-            let quads = [[t[3], t[2], t[1], t[0]], [b[3], b[2], t[2], t[3]], [b[2], b[1], t[1], t[2]],
-                         [b[1], b[0], t[0], t[1]], [b[0], b[3], t[3], t[0]]]
-            var verts: [SCNVector3] = [], normals: [SCNVector3] = [], idx: [Int32] = []
-            for q in quads {
-                let u = simd_double3(Double(q[1].x - q[0].x), Double(q[1].y - q[0].y), Double(q[1].z - q[0].z))
-                let v = simd_double3(Double(q[3].x - q[0].x), Double(q[3].y - q[0].y), Double(q[3].z - q[0].z))
-                let n = simd_normalize(simd_cross(u, v))
-                let base = Int32(verts.count)
-                verts += q
-                normals += Array(repeating: SCNVector3(n.x, n.y, n.z), count: 4)
-                idx += [base, base + 1, base + 2, base, base + 2, base + 3]
+        /// 前脸贴图：左右两组横向散热槽，中间偏右是间隔很大的 ROYALAXE
+        private static func frontFaceImage(width: CGFloat, height: CGFloat, color: NSColor) -> NSImage {
+            let s: CGFloat = 4
+            return NSImage(size: CGSize(width: width * s, height: height * s), flipped: true) { r in
+                color.setFill()
+                let lineH = 0.9 * s, gap = 2.6 * s
+                func grooves(x0: CGFloat, x1: CGFloat, count: Int) {
+                    let total = CGFloat(count - 1) * gap
+                    for i in 0..<count {
+                        let y = r.midY - total / 2 + CGFloat(i) * gap - lineH / 2
+                        NSBezierPath(roundedRect: CGRect(x: x0 * r.width, y: y, width: (x1 - x0) * r.width, height: lineH),
+                                     xRadius: lineH / 2, yRadius: lineH / 2).fill()
+                    }
+                }
+                grooves(x0: 0.035, x1: 0.2, count: 5)
+                grooves(x0: 0.86, x1: 0.965, count: 3)
+                let font = NSFont.systemFont(ofSize: height * s * 0.3, weight: .semibold)
+                let attr: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .kern: height * s * 0.42]
+                let text = "ROYALAXE" as NSString
+                let sz = text.size(withAttributes: attr)
+                text.draw(at: CGPoint(x: r.width * 0.5 - sz.width / 2, y: r.midY - sz.height / 2), withAttributes: attr)
+                return true
             }
-            let g = SCNGeometry(sources: [SCNGeometrySource(vertices: verts), SCNGeometrySource(normals: normals)],
-                                elements: [SCNGeometryElement(indices: idx, primitiveType: .triangles)])
-            g.materials = [material]
-            return g
+        }
+
+        /// 小屏上显示的内容（发光贴图）
+        private static func screenImage() -> NSImage {
+            NSImage(size: CGSize(width: 136, height: 84), flipped: true) { r in
+                NSColor.black.setFill(); r.fill()
+                let c = NSColor(srgbRed: 0.35, green: 0.85, blue: 1, alpha: 1)
+                let attr: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedSystemFont(ofSize: 22, weight: .bold), .foregroundColor: c]
+                ("USB" as NSString).draw(at: CGPoint(x: 14, y: 12), withAttributes: attr)
+                c.withAlphaComponent(0.9).setStroke()
+                let bat = NSBezierPath(roundedRect: CGRect(x: 14, y: 50, width: 70, height: 20), xRadius: 4, yRadius: 4)
+                bat.lineWidth = 3; bat.stroke()
+                c.setFill()
+                CGRect(x: 19, y: 55, width: 50, height: 10).fill()
+                CGRect(x: 86, y: 55, width: 5, height: 10).fill()
+                return true
+            }
+        }
+
+        /// 程序生成的 Cherry 高度键帽：圆角四棱台，顶面是左右高、中间低的柱面凹槽，按排倾斜。
+        /// 返回键帽本体、和顶面同形的字符层（带贴图坐标），以及顶面尺寸。
+        private static func capMesh(w: CGFloat, d: CGFloat, h: CGFloat, angle: CGFloat)
+            -> (cap: SCNGeometry, top: SCNGeometry, topSize: CGSize) {
+            let C = 5                                   // 每个圆角的分段
+            let bw = Double(w / 2), bd = Double(d / 2), H = Double(h)
+            let tw = Double(w / 2 - insetSide), td = Double((d - insetBack - insetFront) / 2)
+            let zc = Double((insetBack - insetFront) / 2)
+            let tanA = tan(Double(angle) * .pi / 180)
+            let dish = min(1.0, 0.035 * Double(w))      // 1u 约 0.5 mm 深
+            func ring(_ a: Double, _ b: Double, _ r: Double, z0: Double) -> [SIMD2<Double>] {
+                var pts: [SIMD2<Double>] = []
+                let r = min(r, a - 0.01, b - 0.01)
+                for (cx, cz, s) in [(a - r, b - r, 0.0), (-(a - r), b - r, 90.0), (-(a - r), -(b - r), 180.0), (a - r, -(b - r), 270.0)] {
+                    for j in 0...C {
+                        let t = (s + 90 * Double(j) / Double(C)) * .pi / 180
+                        pts.append(SIMD2(cx + r * cos(t), z0 + cz + r * sin(t)))
+                    }
+                }
+                return pts
+            }
+            func topY(_ x: Double, _ z: Double, base: Double, dished: Bool) -> Double {
+                var y = base - (z - zc) * tanA
+                if dished { y -= dish * (1 - min(1, (x / tw) * (x / tw))) }
+                return y
+            }
+            // (半宽, 半深, 圆角, 高度, 是否倾斜, 是否凹)
+            let li = 0.55
+            let specs: [(Double, Double, Double, Double, Bool, Bool)] = [
+                (bw, bd, 2.2, 0, false, false),
+                (tw + 0.7, td + 0.7, 3.4, H - 1.6, true, false),
+                (tw + 0.25, td + 0.25, 3.5, H - 0.45, true, false),
+                (tw - li, td - li, 3.1, H, true, true),
+                ((tw - li) * 0.72, (td - li) * 0.72, 2.3, H, true, true),
+                ((tw - li) * 0.44, (td - li) * 0.44, 1.4, H, true, true),
+                ((tw - li) * 0.18, (td - li) * 0.18, 0.6, H, true, true),
+            ]
+            var rings: [[SIMD3<Double>]] = []
+            for (a, b, r, y, tilt, dished) in specs {
+                let z0 = tilt ? zc : 0
+                rings.append(ring(a, b, r, z0: z0).map { p in
+                    SIMD3(p.x, tilt ? topY(p.x, p.y, base: y, dished: dished) : y, p.y)
+                })
+            }
+            let center = SIMD3(0, topY(0, zc, base: H, dished: true), zc)
+            let M = rings[0].count
+            let verts: [SIMD3<Double>] = rings.flatMap { $0 } + [center]
+            let ci = Int32(verts.count - 1)
+            func vi(_ r: Int, _ j: Int) -> Int32 { Int32(r * M + (j % M)) }
+            var sideIdx: [Int32] = [], topIdx: [Int32] = []
+            let inner = SIMD3(0, 0.4 * H, 0)
+            func tri(_ a: Int32, _ b: Int32, _ c: Int32, into list: inout [Int32]) {
+                let pa = verts[Int(a)], pb = verts[Int(b)], pc = verts[Int(c)]
+                let n = simd_cross(pb - pa, pc - pa)
+                let ref = (pa + pb + pc) / 3 - inner
+                list += simd_dot(n, ref) >= 0 ? [a, b, c] : [a, c, b]
+            }
+            for r in 0..<(rings.count - 1) {
+                for j in 0..<M {
+                    let a = vi(r, j), b = vi(r, j + 1), c = vi(r + 1, j + 1), d = vi(r + 1, j)
+                    if r < 3 { tri(a, b, c, into: &sideIdx); tri(a, c, d, into: &sideIdx) }
+                    else { tri(a, b, c, into: &topIdx); tri(a, c, d, into: &topIdx) }
+                }
+            }
+            for j in 0..<M { tri(vi(rings.count - 1, j), vi(rings.count - 1, j + 1), ci, into: &topIdx) }
+            // 平滑法线（按面积加权）
+            var normals = Array(repeating: SIMD3<Double>(0, 0, 0), count: verts.count)
+            for list in [sideIdx, topIdx] {
+                for t in stride(from: 0, to: list.count, by: 3) {
+                    let ia = Int(list[t]), ib = Int(list[t + 1]), ic = Int(list[t + 2])
+                    let n = simd_cross(verts[ib] - verts[ia], verts[ic] - verts[ia])
+                    normals[ia] += n; normals[ib] += n; normals[ic] += n
+                }
+            }
+            let tex = verts.map { CGPoint(x: ($0.x + tw) / (2 * tw), y: ($0.z - zc + td) / (2 * td)) }
+            let vSrc = SCNGeometrySource(vertices: verts.map { SCNVector3($0.x, $0.y, $0.z) })
+            let nSrc = SCNGeometrySource(normals: normals.map { let n = simd_normalize($0); return SCNVector3(n.x, n.y, n.z) })
+            // 键帽根部压暗：模拟键缝里的环境光遮蔽（比屏幕空间 AO 干净，没有噪点）
+            var shade: [Float] = []
+            for (i, v) in verts.enumerated() {
+                let k: Float = i < M ? 0.55 : (v.y < H - 1 ? 0.92 : 1)
+                shade += [k, k, k]
+            }
+            let cSrc = SCNGeometrySource(data: shade.withUnsafeBufferPointer { Data(buffer: $0) }, semantic: .color,
+                                         vectorCount: verts.count, usesFloatComponents: true, componentsPerVector: 3,
+                                         bytesPerComponent: 4, dataOffset: 0, dataStride: 12)
+            let cap = SCNGeometry(sources: [vSrc, nSrc, cSrc],
+                                  elements: [SCNGeometryElement(indices: sideIdx + topIdx, primitiveType: .triangles)])
+            // 字符层：同样的顶面，沿法线抬高 0.06，避免和键帽打架
+            let lifted = verts.enumerated().map { i, v -> SCNVector3 in
+                let n = simd_normalize(normals[i]); let p = v + n * 0.06
+                return SCNVector3(p.x, p.y, p.z)
+            }
+            let top = SCNGeometry(sources: [SCNGeometrySource(vertices: lifted), nSrc, SCNGeometrySource(textureCoordinates: tex)],
+                                  elements: [SCNGeometryElement(indices: topIdx, primitiveType: .triangles)])
+            return (cap, top, CGSize(width: 2 * tw, height: 2 * td))
         }
 
         // MARK: 键帽状态
@@ -372,42 +607,51 @@ struct Keyboard3DView: NSViewRepresentable {
                 }
                 capMaterials[i].diffuse.contents = cap
                 capMaterials[i].emission.contents = emission
-                let showSub = d.sublabel
-                let text = k.name == "(space)" && showSub == nil ? "" : k.displayName
-                legendMaterials[i].diffuse.contents = legendImage(text: text, sub: showSub,
-                                                                  units: CGSize(width: k.w + Self.growW - Self.insetSide * 2,
-                                                                                height: p.sideLegends ? 12.5 : k.h + Self.growD - Self.insetBack - Self.insetFront),
+                let text = k.name == "(space)" && d.sublabel == nil ? "" : k.displayName
+                legendMaterials[i].diffuse.contents = legendImage(text: text, sub: d.sublabel, units: legendSizes[i],
+                                                                  frontAligned: p.sideLegends,
                                                                   color: legend.withAlphaComponent(d.dimmed ? 0.35 : 1))
             }
             SCNTransaction.commit()
             refreshPressed()
         }
 
-        private func legendImage(text: String, sub: String?, units: CGSize, color: NSColor) -> NSImage {
+        /// 顶面字符贴图。Y98 字符在左上角；D98 是透光键帽，字符在顶面靠前、居中
+        private func legendImage(text: String, sub: String?, units: CGSize, frontAligned: Bool, color: NSColor) -> NSImage {
             let c = color.usingColorSpace(.sRGB) ?? color
-            let cacheKey = "\(text)|\(sub ?? "")|\(Int(units.width))x\(Int(units.height))|\(c.redComponent),\(c.greenComponent),\(c.blueComponent),\(c.alphaComponent)"
+            let cacheKey = "\(text)|\(sub ?? "")|\(Int(units.width))x\(Int(units.height))|\(frontAligned)|\(c.redComponent),\(c.greenComponent),\(c.blueComponent),\(c.alphaComponent)"
             if let img = imageCache[cacheKey] { return img }
-            let scale: CGFloat = 8
+            let scale: CGFloat = 10
             let size = CGSize(width: units.width * scale, height: units.height * scale)
-            let img = NSImage(size: size, flipped: false) { rect in
-                func draw(_ s: String, maxH: CGFloat, centerY: CGFloat, weight: NSFont.Weight, color: NSColor) {
-                    guard !s.isEmpty else { return }
+            // flipped：y 向下，对应贴图坐标 v = 0 在键帽后沿
+            let img = NSImage(size: size, flipped: true) { rect in
+                func fit(_ s: String, maxH: CGFloat, maxW: CGFloat, weight: NSFont.Weight, color: NSColor) -> ([NSAttributedString.Key: Any], CGSize) {
                     var fs = maxH
                     var attr: [NSAttributedString.Key: Any] = [:]
                     var sz = CGSize.zero
-                    for _ in 0..<6 {
+                    for _ in 0..<8 {
                         attr = [.font: NSFont.systemFont(ofSize: fs, weight: weight), .foregroundColor: color]
                         sz = (s as NSString).size(withAttributes: attr)
-                        if sz.width <= rect.width * 0.92 { break }
-                        fs *= 0.85
+                        if sz.width <= maxW { break }
+                        fs *= 0.86
                     }
-                    (s as NSString).draw(at: CGPoint(x: (rect.width - sz.width) / 2, y: centerY - sz.height / 2), withAttributes: attr)
+                    return (attr, sz)
                 }
+                let u = rect.height    // 顶面深度，约 1u 顶面
                 if let sub, !sub.isEmpty {
-                    draw(text, maxH: rect.height * 0.3, centerY: rect.height * 0.72, weight: .medium, color: color.withAlphaComponent(color.alphaComponent * 0.7))
-                    draw(sub, maxH: rect.height * 0.36, centerY: rect.height * 0.3, weight: .bold, color: color)
-                } else {
-                    draw(text, maxH: rect.height * (text.count > 1 ? 0.36 : 0.52), centerY: rect.height / 2, weight: .semibold, color: color)
+                    let (a1, s1) = fit(text, maxH: u * 0.26, maxW: rect.width * 0.86, weight: .medium, color: color.withAlphaComponent(color.alphaComponent * 0.7))
+                    (text as NSString).draw(at: CGPoint(x: (rect.width - s1.width) / 2, y: u * 0.16), withAttributes: a1)
+                    let (a2, s2) = fit(sub, maxH: u * 0.36, maxW: rect.width * 0.86, weight: .bold, color: color)
+                    (sub as NSString).draw(at: CGPoint(x: (rect.width - s2.width) / 2, y: u * 0.48), withAttributes: a2)
+                } else if !text.isEmpty {
+                    let short = text.count <= 2
+                    let (attr, sz) = fit(text, maxH: u * (short ? 0.36 : 0.22), maxW: rect.width * 0.8,
+                                         weight: frontAligned ? .bold : .semibold, color: color)
+                    if frontAligned {
+                        (text as NSString).draw(at: CGPoint(x: (rect.width - sz.width) / 2, y: u * 0.86 - sz.height), withAttributes: attr)
+                    } else {
+                        (text as NSString).draw(at: CGPoint(x: rect.width * 0.12, y: u * 0.1), withAttributes: attr)
+                    }
                 }
                 return true
             }
@@ -424,7 +668,7 @@ struct Keyboard3DView: NSViewRepresentable {
                 SCNTransaction.begin()
                 SCNTransaction.animationDuration = want ? 0.04 : 0.09
                 SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: want ? .easeIn : .easeOut)
-                keyNodes[i].position.y = 9 + Self.capLift - (want ? Self.travel : 0)
+                keyNodes[i].position.y = baseY[i] - (want ? Self.travel : 0)
                 SCNTransaction.commit()
             }
         }
@@ -461,7 +705,10 @@ struct Keyboard3DView: NSViewRepresentable {
                     glowMaterials[i].transparency = c.w
                     if p.sideLegends, decos[i]?.highlight == KeyDecoration.Highlight.none {
                         // 侧刻透光：字符被灯色点亮
-                        legendMaterials[i].multiply.contents = NSColor(srgbRed: 0.25 + 0.75 * c.x, green: 0.25 + 0.75 * c.y, blue: 0.25 + 0.75 * c.z, alpha: 1)
+                        // 透光字符：按灯色发亮（归一到最亮通道，再混一点白，亮度随灯光亮度）
+                        let mx = max(c.x, c.y, c.z, 0.001), k = 0.55 + 0.45 * c.w
+                        func ch(_ v: Double) -> Double { min(1, (0.25 + 0.75 * v / mx) * k) }
+                        legendMaterials[i].multiply.contents = NSColor(srgbRed: ch(c.x), green: ch(c.y), blue: ch(c.z), alpha: 1)
                     } else {
                         legendMaterials[i].multiply.contents = NSColor.white
                     }

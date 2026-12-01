@@ -6,6 +6,9 @@ enum KeyboardColorway: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    /// D98（铝框、透光键帽）和 Y98（磨砂外壳）的外壳细节不同
+    var isD98: Bool { self == .d98White || self == .d98Black }
+
     var title: String {
         switch self {
         case .y98Pink: "Y98 粉色（糖果工厂）"
@@ -35,21 +38,21 @@ enum KeyboardColorway: String, CaseIterable, Identifiable, Sendable {
         }
         switch self {
         case .y98Pink:
-            return Palette(caseTop: c(0xF6F1F3), caseBase: c(0xE22A70), plate: c(0xD9B8C6),
-                           alphaCap: c(0xFBF8F9), accentCap: c(0xEF3B7B),
-                           alphaLegend: c(0xE2447F), accentLegend: c(0xFFFFFF), sideLegends: false)
+            return Palette(caseTop: c(0xF3D6DB), caseBase: c(0xE5345C), plate: c(0xF4ECEE),
+                           alphaCap: c(0xF7DCE0), accentCap: c(0xE8375E),
+                           alphaLegend: c(0xD9466A), accentLegend: c(0xFFF4F6), sideLegends: false)
         case .y98Yellow:
             return Palette(caseTop: c(0x3B3C40), caseBase: c(0xC9972B), plate: c(0x1B1B1D),
                            alphaCap: c(0x2A2B2F), accentCap: c(0xF3A91E),
                            alphaLegend: c(0xECECEC), accentLegend: c(0x26262A), sideLegends: false)
         case .d98White:
-            return Palette(caseTop: c(0xEEEEEC), caseBase: c(0xDADAD8), plate: c(0xBDBDBB),
-                           alphaCap: c(0xF6F6F4), accentCap: c(0xF6F6F4),
-                           alphaLegend: c(0x8A8A8A), accentLegend: c(0x8A8A8A), sideLegends: true)
+            return Palette(caseTop: c(0xD9DADD), caseBase: c(0xC9CACD), plate: c(0xE8E8E8),
+                           alphaCap: c(0xEDEDEB), accentCap: c(0xEDEDEB),
+                           alphaLegend: c(0xB4B4B4), accentLegend: c(0xB4B4B4), sideLegends: true)
         case .d98Black:
             return Palette(caseTop: c(0x1C1C1E), caseBase: c(0x121213), plate: c(0x0E0E0F),
                            alphaCap: c(0x232326), accentCap: c(0x232326),
-                           alphaLegend: c(0xD8D8D8), accentLegend: c(0xD8D8D8), sideLegends: true)
+                           alphaLegend: c(0xF2F2F2), accentLegend: c(0xF2F2F2), sideLegends: true)
         }
     }
 
