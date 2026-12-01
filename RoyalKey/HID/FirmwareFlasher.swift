@@ -99,7 +99,7 @@ enum FirmwareFlasher {
         _ = set(dev, plan.end)
         sleep(ms: 5)
         // 实测成功时应答是 AB C2 45 0D 55 …。这里只记下来，不据此判断成败：
-        // 真正的确认是键盘重启后用 0x3A 读到的改进固件版本号
+        // 真正的确认是键盘重启后用 0x3A 读到的增强固件版本号
         return get(dev) ?? []
     }
 

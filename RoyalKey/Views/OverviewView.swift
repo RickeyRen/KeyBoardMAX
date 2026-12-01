@@ -46,7 +46,7 @@ struct OverviewView: View {
         }
     }
 
-    private var fw: String { store.firmware.map { String(format: "%X.%02X", $0 >> 8, $0 & 0xFF) } ?? "—" }
+    private var fw: String { store.firmwareVersionText ?? "—" }
 
     private var remappedCount: Int {
         store.layout.keys.compactMap { store.layout.slot(for: $0) }.filter { store.isRemapped(slot: $0) }.count

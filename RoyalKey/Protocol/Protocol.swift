@@ -271,8 +271,8 @@ struct ModeSourceState: Equatable {
               Array(r[8..<12]) != [UInt8](repeating: sentinel, count: 4) else { return nil }
         return UInt32(r[8]) | UInt32(r[9]) << 8 | UInt32(r[10]) << 16 | UInt32(r[11]) << 24
     }
-    /// 改进固件的版本号（0x3A 应答第 12 字节，见 tools/patch_version.py）。
-    /// nil = 原厂固件（不认 0x3A）；0 = 早期改进固件（认 0x3A，但还没有版本号）；1、2… = 带版本号的改进固件
+    /// 增强固件的版本号（0x3A 应答第 12 字节，见 tools/patch_version.py）。
+    /// nil = 原厂固件（不认 0x3A）；0 = 早期增强固件（认 0x3A，但还没有版本号）；1、2… = 带版本号的增强固件
     static func patchVersion(_ r: [UInt8]) -> Int? {
         guard r.count >= 13, r[0] == Proto.Cmd.modeSource.rawValue, r[4] != sentinel else { return nil }
         return Int(r[12])

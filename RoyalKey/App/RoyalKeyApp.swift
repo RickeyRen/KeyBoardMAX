@@ -66,7 +66,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .keyTest: "检查每个键是否正常"
         case .performance: "扫描率、回报率和按键抖动"
         case .settings: "按键选项、回报率、休眠"
-        case .firmware: "刷入改进固件、救砖"
+        case .firmware: "增强固件：更快的扫键和回报、救砖"
         }
     }
 }
@@ -231,7 +231,7 @@ private struct DeviceCard: View {
     private var statusText: String {
         switch store.status {
         case .ready:
-            if let fw = store.firmware { return "USB · 固件 \(String(format: "%X.%02X", fw >> 8, fw & 0xFF))" }
+            if let v = store.firmwareVersionText { return "USB · 固件 \(v)" }
             return "USB 已连接"
         case .loading: return "正在读取…"
         case .searching: return "未连接"

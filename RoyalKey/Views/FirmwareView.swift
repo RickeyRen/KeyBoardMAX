@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 固件页：展示改进固件带来的提升，一键刷入（自动备份、恢复配置），键盘停在刷机模式时可以救砖。
+/// 固件页：展示增强固件带来的提升，一键刷入（自动备份、恢复配置），键盘停在刷机模式时可以救砖。
 /// 原来的离线固件文件工具放在“打开固件文件工具…”里。
 struct FirmwareView: View {
     @Environment(KeyboardStore.self) private var store
@@ -9,7 +9,7 @@ struct FirmwareView: View {
     @State private var bootPID: Int?
     @State private var showFileTool = false
     @State private var liveScanHz: Double?
-    /// 没连键盘时预览哪块主板的改进固件
+    /// 没连键盘时预览哪块主板的增强固件
     @State private var previewBoard: ImprovedFirmware.Board = .yc500
 
     var body: some View {
@@ -26,7 +26,7 @@ struct FirmwareView: View {
                         FeatureGrid(fw: fw)
                     } else {
                         FWCard {
-                            Label("这把键盘（设备号 \(store.deviceID.map(String.init) ?? "未知")）没有对应的改进固件。", systemImage: "questionmark.circle")
+                            Label("这把键盘（设备号 \(store.deviceID.map(String.init) ?? "未知")）没有对应的增强固件。", systemImage: "questionmark.circle")
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -58,7 +58,7 @@ struct FirmwareView: View {
                 HStack { Spacer(); Button("关闭") { showFileTool = false }.keyboardShortcut(.cancelAction) }.padding(12)
             }
         }
-        .alert(confirm?.rescue == true ? "救砖：刷入改进固件？" : "刷入改进固件？",
+        .alert(confirm?.rescue == true ? "救砖：刷入增强固件？" : "刷入增强固件？",
                isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                presenting: confirm) { c in
             Button("取消", role: .cancel) {}
@@ -67,9 +67,9 @@ struct FirmwareView: View {
             }
         } message: { c in
             Text(c.rescue
-                 ? "键盘现在停在刷机模式，会直接写入\(c.fw.title)的改进固件 v\(c.fw.version)，大约 1 分钟。键盘里的设置会变成默认值。期间不要拔线。"
+                 ? "键盘现在停在刷机模式，会直接写入\(c.fw.title)的增强固件 \(c.fw.versionString)，大约 1 分钟。键盘里的设置会变成默认值。期间不要拔线。"
                  : "大约 1 分钟。键盘会先重启进刷机模式，写完再自己重启。\n刷机会把键盘里的设置恢复成默认值：驱动会先自动备份全部配置（同时存一份文件），刷完自动恢复。\n期间不要拔线、不要拨电源开关。"
-                   + (store.firmwarePatch == nil ? "\n\n这把键盘还是原厂固件，里面没有 Esc 救砖入口：这一次请特别注意别断电。刷完以后的改进固件就带救砖入口了。" : ""))
+                   + (store.firmwarePatch == nil ? "\n\n这把键盘还是原厂固件，里面没有 Esc 救砖入口：这一次请特别注意别断电。刷完以后的增强固件就带救砖入口了。" : ""))
         }
     }
 
@@ -77,11 +77,11 @@ struct FirmwareView: View {
 
     private func patchStatus(_ fw: ImprovedFirmware) -> (text: String, good: Bool?) {
         switch store.firmwarePatch {
-        case nil: return ("原厂固件", false)
-        case 0: return ("早期改进固件", false)
+        case nil: return ("当前是原厂 \(fw.baseVersion)", false)
+        case 0: return ("当前是早期增强版", false)
         case let v?:
-            if v == fw.version { return ("已启用 v\(v)", true) }
-            return v < fw.version ? ("v\(v) · 可升级", false) : ("v\(v) · 比内置的新", true)
+            if v == fw.version { return ("已启用", true) }
+            return v < fw.version ? ("当前 \(store.firmwareVersionText ?? "") · 可升级", false) : ("当前 \(store.firmwareVersionText ?? "") · 比内置的新", true)
         }
     }
 
@@ -92,9 +92,9 @@ struct FirmwareView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], alignment: .leading, spacing: 12) {
                     fact("键盘", store.colorway.shortName)
                     fact("主板", store.improvedFirmware?.title ?? "未知")
-                    fact("固件版本", store.firmware.map { String(format: "%X.%02X", $0 >> 8, $0 & 0xFF) } ?? "—")
+                    fact("固件版本", store.firmwareVersionText ?? "—")
                     fact("设备号", store.deviceID.map(String.init) ?? "—")
-                    fact("改进固件", store.firmwarePatch.map { $0 == 0 ? "早期版本" : "v\($0)" } ?? "没有")
+                    fact("类型", store.firmwarePatch.map { $0 == 0 ? "早期增强固件" : "增强固件" } ?? "原厂固件")
                 }
             }
         }
@@ -113,7 +113,7 @@ struct FirmwareView: View {
                 IconBadge(icon: "cable.connector.slash", tint: .secondary)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("没有连接键盘").font(.title3.weight(.semibold))
-                    Text("用 USB 线连上键盘后，这里会显示改进固件能带来的提升，并可以一键刷入。")
+                    Text("用 USB 线连上键盘后，这里会显示增强固件能带来的提升，并可以一键刷入。")
                         .foregroundStyle(.secondary)
                     Text("键盘刷坏了、插上没反应：拔掉线等 3 秒，按住 Esc 再插上，键盘进入刷机模式后这里会出现“救砖”。")
                         .font(.callout).foregroundStyle(.secondary)
@@ -122,7 +122,7 @@ struct FirmwareView: View {
         }
     }
 
-    /// 没连键盘：可以切换两种主板，看改进固件能带来什么
+    /// 没连键盘：可以切换两种主板，看增强固件能带来什么
     @ViewBuilder private var previewGains: some View {
         let fw = previewBoard == .yc500 ? ImprovedFirmware.yc500 : ImprovedFirmware.yc400
         Picker("主板", selection: $previewBoard) {
@@ -148,7 +148,7 @@ struct FirmwareView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("救砖：刷入 v\(fw.version)") { confirm = (fw, true) }
+                Button("救砖：刷入 \(fw.versionString)") { confirm = (fw, true) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(store.isFlashing)
             }
@@ -295,15 +295,16 @@ private struct GainsHero: View {
                 .shadow(color: Gain.tint.opacity(0.45), radius: 12, y: 4)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 10) {
-                        Text("改进固件 v\(fw.version)").font(.system(size: 26, weight: .bold, design: .rounded))
+                        (Text(ImprovedFirmware.name).font(.system(size: 26, weight: .bold, design: .rounded))
+                         + Text("  \(fw.versionString)").font(.system(size: 22, weight: .semibold, design: .rounded)).foregroundColor(.secondary))
                         StatusPill(text: status.text, good: status.good)
                     }
-                    Text(installed || action == nil ? "\(fw.title) · 和原厂固件相比" : "\(fw.title) · 这把键盘刷入后能获得")
+                    Text(installed || action == nil ? "\(fw.title) · 基于原厂 \(fw.baseVersion)，和原厂相比" : "\(fw.title) · 基于原厂 \(fw.baseVersion)，这把键盘刷入后能获得")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let action {
-                    Button(installed ? "重新刷入" : "刷入改进固件", action: action)
+                    Button(installed ? "重新刷入" : "刷入增强固件", action: action)
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .disabled(disabled)
@@ -511,7 +512,7 @@ private struct LatencyCard: View {
     }
 }
 
-/// 除了性能，改进固件还多了哪些功能
+/// 除了性能，增强固件还多了哪些功能
 private struct FeatureGrid: View {
     let fw: ImprovedFirmware
     var body: some View {
@@ -656,7 +657,7 @@ struct FirmwareFileToolView: View {
             } header: {
                 Label("修改", systemImage: "pencil.and.list.clipboard")
             } footer: {
-                Text("导出的是跟原厂下载格式一样的压缩包，给原厂驱动用。驱动自己只刷内置的改进固件。")
+                Text("导出的是跟原厂下载格式一样的压缩包，给原厂驱动用。驱动自己只刷内置的增强固件。")
             }
         }
         .formStyle(.grouped)

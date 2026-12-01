@@ -1,6 +1,9 @@
 import Foundation
 import IOKit.hid
 import Observation
+import os
+
+private let log = Logger(subsystem: "com.renjiawei.royalkey", category: "device")
 
 @MainActor
 @Observable
@@ -29,7 +32,7 @@ final class KeyboardStore {
     var sleep = SleepTimes()
     /// 模式切换方式；nil = 固件不支持（原厂固件）
     var modeSource: ModeSourceState?
-    /// 改进固件版本：nil = 原厂固件，0 = 早期改进固件（没有版本号），1、2… = 带版本号的改进固件
+    /// 增强固件版本：nil = 原厂固件，0 = 早期增强固件（没有版本号），1、2… = 带版本号的增强固件
     private(set) var firmwarePatch: Int?
     /// 当前配置档的键位表（512 字节）
     var matrix: [UInt8] = []
@@ -70,6 +73,7 @@ final class KeyboardStore {
             return
         }
         device = kd
+        log.notice("attach pid=\(IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int ?? 0, privacy: .public) phase=\(String(describing: self.flashPhase), privacy: .public)")
         serial = IOHIDDeviceGetProperty(dev, kIOHIDSerialNumberKey as CFString) as? String
         usbSpeed = IORegistryEntrySearchCFProperty(IOHIDDeviceGetService(dev), kIOServicePlane, "USBSpeed" as CFString, kCFAllocatorDefault,
                                                    IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) as? Int
@@ -78,6 +82,7 @@ final class KeyboardStore {
 
     private func remove(_ dev: IOHIDDevice) {
         guard let d = device, d.device == dev else { return }
+        log.notice("remove phase=\(String(describing: self.flashPhase), privacy: .public)")
         d.close()
         device = nil
         status = .searching
@@ -161,11 +166,18 @@ final class KeyboardStore {
 
     func switchProfile(_ p: UInt8) async {
         guard p != profile else { return }
+        let tag = boardTag
         await run("切换配置档", success: "已切换到\(profileName(p))") {
             let pkt = Proto.packet([Proto.Cmd.setProfile.rawValue, p], checksum: .bit7)
             try await io { try $0.write(pkt, postDelay: 300) }
             profile = p
             try await loadProfileData()
+            // 以前旧款主板只写进了激活的配置档：切过来发现这个配置档没有身份标记，就补上（现在它是激活的，能写）
+            if let tag, boardTag == nil, !isSoC {
+                let m = stamped(matrix, tag: tag)
+                try await io { try $0.writeMatrix(profile: p, matrix: m) }
+                matrix = try await io { try $0.readMatrix(profile: p) }
+            }
         }
     }
 
@@ -202,7 +214,7 @@ final class KeyboardStore {
         }
     }
 
-    /// 原厂固件对 0x3A 要么不回显、要么原样留着哨兵，两种都算不支持。顺便读出改进固件版本号
+    /// 原厂固件对 0x3A 要么不回显、要么原样留着哨兵，两种都算不支持。顺便读出增强固件版本号
     private func probeModeSource() async -> ModeSourceState? {
         guard let r = try? await io({ try $0.query(ModeSourceState.query()) }) else { firmwarePatch = nil; return nil }
         firmwarePatch = ModeSourceState.patchVersion(r)
@@ -309,20 +321,36 @@ final class KeyboardStore {
         return m
     }
 
+    /// 切换键盘的激活配置档（不改界面状态）。
+    /// 旧款主板只会把键位、回报率、选项写进“当前激活”的配置档，带别的配置档号的写入命令会被忽略
+    /// （2026-12-01 白色 D98 实测；读不受影响），所以写别的配置档之前要先切过去。
+    private func activate(_ p: UInt8) async throws {
+        let pkt = Proto.packet([Proto.Cmd.setProfile.rawValue, p], checksum: .bit7)
+        try await io { try $0.write(pkt, postDelay: 300) }
+    }
+
     /// 把身份写进键盘的三个配置档
     func identify(as c: KeyboardColorway) async {
-        guard isConnected, boardTag != c else { return }
+        guard isConnected else { return }
         pendingTag = c
         defer { pendingTag = nil }
         let current = profile
         await run("记住这把键盘", success: "已记住：\(c.title)") {
+            var switched = false
+            defer { if switched { Task { try? await self.activate(current) } } }
             for p in 0..<Self.profileCount {
                 let m = try await io { try $0.readMatrix(profile: p) }
                 let new = stamped(m, tag: c)
                 guard new != m else { continue }
+                if p != current { try await activate(p); switched = true }
                 try await io { try $0.writeMatrix(profile: p, matrix: new) }
+                let back = try await io { try $0.readMatrix(profile: p) }
+                guard Array(back[Self.tagSlot * 4 ..< Self.tagSlot * 4 + 4]) == Array(new[Self.tagSlot * 4 ..< Self.tagSlot * 4 + 4]) else {
+                    throw NSError(domain: "RoyalKey", code: 2, userInfo: [NSLocalizedDescriptionKey: "\(profileName(p))的身份标记没写进去"])
+                }
                 if p == current { matrix = new }
             }
+            if switched { try await activate(current); switched = false }
             let back = try await io { try $0.readMatrix(profile: current) }
             matrix = back
             guard boardTag == c else {
@@ -391,6 +419,7 @@ final class KeyboardStore {
             for prof in b.profiles where prof.index < Int(Self.profileCount) {
                 let p = UInt8(prof.index)
                 guard let code = Proto.reportRates.first(where: { $0.hz == prof.reportRate })?.code else { continue }
+                try await activate(p)          // 旧款主板只写激活的配置档
                 try await io { try $0.write(Proto.packet([Proto.Cmd.setReportRate.rawValue, p, code], checksum: .bit7), postDelay: 500) }
                 try await io { try $0.write(prof.options.encode(profile: p)) }
                 if prof.matrix.count >= 504 {
@@ -403,6 +432,7 @@ final class KeyboardStore {
             try await io { try $0.write(b.sideLight.encode(side: true)) }
             try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, max(b.debounce, 1)], checksum: .bit7)) }
             try await io { try $0.write(b.sleep.encode()) }
+            try await activate(current)
             profile = current
         }
         await reloadAll()
@@ -415,7 +445,7 @@ final class KeyboardStore {
         await reloadAll()
     }
 
-    // MARK: 刷改进固件
+    // MARK: 刷增强固件
 
     enum FlashPhase: Equatable {
         case idle
@@ -442,12 +472,20 @@ final class KeyboardStore {
     /// 刷机前自动备份存到哪（恢复失败时用户可以在设置页手动导入）
     private(set) var lastFlashBackup: URL?
 
-    /// 这把键盘能刷的改进固件
+    /// 这把键盘能刷的增强固件
     var improvedFirmware: ImprovedFirmware? { ImprovedFirmware.forDevice(deviceID) }
+
+    /// 显示用的固件版本：原厂 1.09；增强固件 1.09.1（原厂版本.修订号）；早期增强固件没有修订号，显示原厂版本
+    var firmwareVersionText: String? {
+        guard let fw = firmware else { return nil }
+        let base = String(format: "%X.%02X", fw >> 8, fw & 0xFF)
+        if let n = firmwarePatch, n > 0 { return "\(base).\(n)" }
+        return base
+    }
 
     func clearFlashResult() { if !isFlashing { flashPhase = .idle } }
 
-    /// 刷入改进固件。
+    /// 刷入增强固件。
     /// - 正常：备份全部配置（同时存到磁盘）→ 进刷机模式写入 → 等键盘重启回来、读到新版本号 → 恢复配置和三模切换方式。
     ///   刷机会把键盘里的设置恢复成固件默认值（固件镜像包含配置页），所以一定要先备份。
     /// - 救砖（`rescue`）：键盘已经停在刷机模式、没有正常接口，没法备份，直接写入。
@@ -496,7 +534,7 @@ final class KeyboardStore {
         flashPhase = .rebooting
         let ok = await waitUntil(seconds: 60) { [self] in status == .ready && firmwarePatch == fw.version }
         guard ok else {
-            let now = firmwarePatch.map { "改进版 v\($0)" } ?? (isConnected ? "原厂固件" : "键盘没回来")
+            let now = firmwarePatch.map { $0 == 0 ? "早期增强固件" : "增强固件 \(firmwareVersionText ?? "")" } ?? (isConnected ? "原厂固件" : "键盘没回来")
             flashPhase = .failed("写入完成了，但键盘重启后没读到新固件版本（现在：\(now)）。可以再刷一次；配置备份在 \(lastFlashBackup?.lastPathComponent ?? "—")。")
             return
         }
@@ -505,16 +543,28 @@ final class KeyboardStore {
             flashPhase = .restoring
             lastError = nil
             await restore(backup)
-            if let savedSource, modeSource?.source != savedSource { await applyModeSource(savedSource) }
+            if let savedSource {
+                // 恢复完 reloadAll 刚结束，偶尔会碰上键盘短暂不在线：等就绪、失败再试，最多 3 次
+                for _ in 0..<3 {
+                    _ = await waitUntil(seconds: 20) { [self] in status == .ready }
+                    if modeSource?.source == savedSource { lastError = nil; break }
+                    lastError = nil
+                    await applyModeSource(savedSource)
+                    if lastError == nil { break }
+                    log.notice("applyModeSource failed: \(self.lastError ?? "", privacy: .public)")
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
             if let e = lastError {
-                flashPhase = .failed("固件已刷入 v\(fw.version)，但恢复配置时出错：\(e)。备份文件：\(lastFlashBackup?.path ?? "—")")
+                flashPhase = .failed("增强固件 \(fw.versionString) 已刷入，但恢复配置时出错：\(e)。备份文件：\(lastFlashBackup?.path ?? "—")")
                 return
             }
         }
-        flashPhase = .done(backup == nil ? "已刷入改进固件 v\(fw.version)" : "已刷入改进固件 v\(fw.version)，原来的配置已恢复")
+        flashPhase = .done(backup == nil ? "已刷入增强固件 \(fw.versionString)" : "已刷入增强固件 \(fw.versionString)，原来的配置已恢复")
     }
 
     private func flashStep(_ step: FirmwareFlasher.Step) {
+        log.notice("flash step \(String(describing: step), privacy: .public)")
         switch flashPhase {
         case .enteringBoot, .waitingBoot, .writing, .finishing: break
         default: return          // 进度回调是异步送过来的，已经进入下一阶段就不要倒回去

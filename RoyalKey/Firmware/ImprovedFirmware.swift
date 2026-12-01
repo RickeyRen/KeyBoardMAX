@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// 驱动内置的改进固件（由 tools/build_firmware.py 从原厂固件生成，放在 Resources/Firmware）。
+/// 驱动内置的增强固件（由 tools/build_firmware.py 从原厂固件生成，放在 Resources/Firmware）。
 ///
 /// 改了固件以后：patch_version.py 的版本号加 1 → 重新跑 build_firmware.py → 把这里的 version / sha256 改成脚本打印的值。
 struct ImprovedFirmware: Identifiable, Sendable {
@@ -21,6 +21,8 @@ struct ImprovedFirmware: Identifiable, Sendable {
     /// 设备号：哪些键盘可以刷这份
     let deviceIDs: Set<Int>
     let title: String
+    /// 基于哪个原厂版本（显示用，和 0x80 读到的固件版本一致）
+    let baseVersion: String
     /// 原厂和改进后的时序（毫秒）
     let stock: Timing
     let improved: Timing
@@ -52,25 +54,29 @@ struct ImprovedFirmware: Identifiable, Sendable {
 
     var id: String { resource }
 
+    static let name = "增强固件"
+    /// 对外显示的版本号：原厂版本.修订号，比如 1.09.1
+    var versionString: String { "\(baseVersion).\(version)" }
+
     static let yc400 = ImprovedFirmware(
         board: .yc400, version: 1, resource: "yc400-634-improved",
         sha256: "728924425a965ef2b6d95d9b21ee049d699193cd369b04649df8b8cd0b8e8e59",
         appPID: 0x4007, bootPID: 0x4001, deviceIDs: [634, 2486],
-        title: "旧款主板（yc400）",
+        title: "旧款主板（yc400）", baseVersion: "4.10",
         // 原厂：灯效定时器 19 格里第 19 格才扫键并处理按键，每 2.47 ms 一次；快扫补丁把定时器减半
         stock: Timing(scanMs: 2.47, reportMs: 2.47), improved: Timing(scanMs: 1.24, reportMs: 1.24), measured: false,
         features: [
             Feature(icon: "switch.2", title: "三模切换方式", detail: "开关、Fn + 小键盘 / * -，或两者都用"),
             Feature(icon: "fn", title: "Fn 键通知", detail: "按下、松开都告诉驱动，按键测试能测到 Fn"),
             Feature(icon: "cross.case", title: "救砖入口", detail: "拔线后按住 Esc 再插上，进刷机模式重刷"),
-            Feature(icon: "number", title: "固件版本号", detail: "驱动能认出改进固件，刷完自动核对"),
+            Feature(icon: "number", title: "固件版本号", detail: "驱动认得出增强固件和版本，刷完自动核对"),
         ])
 
     static let yc500 = ImprovedFirmware(
         board: .yc500, version: 1, resource: "yc500-909-improved",
         sha256: "ac7be0912ab4fb3844a63a79b7ba863ae53ba3a62d55fd802fa23ff8ae15f299",
         appPID: 0x4015, bootPID: 0x4016, deviceIDs: [909, 2487],
-        title: "SoC 主板（yc500）",
+        title: "SoC 主板（yc500）", baseVersion: "1.09",
         // 实测（性能页）：原厂扫描 ~500 Hz、报告最短 2 ms；改进后扫描 1005 Hz、报告最短 0.98 ms
         stock: Timing(scanMs: 2.0, reportMs: 2.0), improved: Timing(scanMs: 1.0, reportMs: 1.0), measured: true,
         features: [
@@ -78,7 +84,7 @@ struct ImprovedFirmware: Identifiable, Sendable {
             Feature(icon: "waveform.path.ecg", title: "扫键计数器", detail: "性能页实时显示键盘真实的扫描率"),
             Feature(icon: "switch.2", title: "三模切换方式", detail: "开关、Fn + Q/W/E/R，或两者都用"),
             Feature(icon: "cross.case", title: "救砖入口", detail: "拔线后按住 Esc 再插上，进刷机模式重刷"),
-            Feature(icon: "number", title: "固件版本号", detail: "驱动能认出改进固件，刷完自动核对"),
+            Feature(icon: "number", title: "固件版本号", detail: "驱动认得出增强固件和版本，刷完自动核对"),
         ])
 
     static let all = [yc400, yc500]
