@@ -293,26 +293,40 @@ struct Keyboard3DView: NSViewRepresentable {
                 }
             }
 
-            // 右上角：嵌在凹槽里的小屏和拨轮
-            let bay = pbr(p.caseTop.blended(withFraction: 0.25, of: .black) ?? p.caseTop, rough: 0.4, metal: cw.isD98 ? 0.5 : 0)
+            // 右上角：三模切换开关。深色金属凹槽里一条横向滑槽，上面是镀铬的梯形滑块，三档对应三种连接方式。
+            // 驱动只在有线模式下工作，所以滑块画在有线档
             let bayX: CGFloat = 683 - W / 2, bayZ: CGFloat = 14 - D / 2
-            _ = add(SCNBox(width: 62, height: 3, length: 27, chamferRadius: 2.5), bay, at: SCNVector3(bayX, rimTop - 1.2, bayZ))
-            let glass = SCNMaterial()
-            glass.lightingModel = .physicallyBased
-            glass.diffuse.contents = NSColor(white: 0.02, alpha: 1)
-            glass.roughness.contents = 0.06
-            glass.metalness.contents = 0
-            glass.emission.contents = Self.screenImage()
-            glass.emission.intensity = 0.9
-            _ = add(SCNBox(width: 34, height: 1.6, length: 21, chamferRadius: 1.2), glass, at: SCNVector3(bayX - 11, rimTop + 0.4, bayZ))
-            let knurl = pbr(NSColor(white: 0.72, alpha: 1), rough: 0.22, metal: 1)
-            let wheel = SCNCylinder(radius: 6.5, height: 14)
-            wheel.radialSegmentCount = 36
-            _ = add(wheel, knurl, at: SCNVector3(bayX + 18, rimTop + 1.2, bayZ), euler: SCNVector3(0, 0, CGFloat.pi / 2))
-            for dx in stride(from: CGFloat(-6), through: 6, by: 2) {
-                let groove = SCNTorus(ringRadius: 6.5, pipeRadius: 0.35)
-                _ = add(groove, holeM, at: SCNVector3(bayX + 18 + dx, rimTop + 1.2, bayZ), euler: SCNVector3(0, 0, CGFloat.pi / 2))
+            let bayM = pbr(p.caseTop.brightnessComponent > 0.5 ? NSColor(white: 0.5, alpha: 1)
+                           : (p.caseTop.blended(withFraction: 0.45, of: .black) ?? .darkGray), rough: 0.3, metal: 0.6)
+            let bayShape = SCNShape(path: Self.roundedRect(CGRect(x: -30, y: -12.5, width: 60, height: 25), 5), extrusionDepth: 3)
+            bayShape.chamferMode = .front
+            bayShape.chamferRadius = 0.8
+            bayShape.chamferProfile = Self.roundProfile
+            _ = add(bayShape, bayM, at: SCNVector3(bayX, rimTop - 1.6, bayZ), euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
+            // 滑槽
+            let slotM = pbr(NSColor(white: 0.03, alpha: 1), rough: 0.7)
+            _ = add(SCNBox(width: 46, height: 0.6, length: 9, chamferRadius: 0.3), slotM, at: SCNVector3(bayX, rimTop - 0.05, bayZ + 2))
+            // 档位刻线
+            let tickM = SCNMaterial()
+            tickM.lightingModel = .constant
+            tickM.diffuse.contents = NSColor(white: 0.85, alpha: 1)
+            let detents: [CGFloat] = [-13, 0, 13]
+            for dx in detents {
+                let t = add(SCNBox(width: 1.4, height: 0.3, length: 3.2, chamferRadius: 0.2), tickM, at: SCNVector3(bayX + dx, rimTop - 0.05, bayZ - 6.5))
+                t.castsShadow = false
             }
+            // 镀铬滑块：截面是梯形（下宽上窄），顶上一道防滑槽
+            let chrome = pbr(NSColor(white: 0.95, alpha: 1), rough: 0.25, metal: 0.45)
+            let trap = NSBezierPath()
+            trap.move(to: CGPoint(x: -8.5, y: 0)); trap.line(to: CGPoint(x: 8.5, y: 0))
+            trap.line(to: CGPoint(x: 5, y: 9)); trap.line(to: CGPoint(x: -5, y: 9)); trap.close()
+            let slider = SCNShape(path: trap, extrusionDepth: 10)
+            slider.chamferMode = .both
+            slider.chamferRadius = 0.7
+            slider.chamferProfile = Self.roundProfile
+            let sliderX = bayX + detents[0]
+            _ = add(slider, chrome, at: SCNVector3(sliderX, rimTop - 0.3, bayZ + 2))
+            _ = add(SCNBox(width: 7, height: 0.4, length: 1.2, chamferRadius: 0.2), slotM, at: SCNVector3(sliderX, rimTop + 8.8, bayZ + 2))
 
             // 侧灯：左右下沿两条光带
             for sx in [-1.0, 1.0] as [CGFloat] {
@@ -449,23 +463,6 @@ struct Keyboard3DView: NSViewRepresentable {
                 let text = "ROYALAXE" as NSString
                 let sz = text.size(withAttributes: attr)
                 text.draw(at: CGPoint(x: r.width * 0.5 - sz.width / 2, y: r.midY - sz.height / 2), withAttributes: attr)
-                return true
-            }
-        }
-
-        /// 小屏上显示的内容（发光贴图）
-        private static func screenImage() -> NSImage {
-            NSImage(size: CGSize(width: 136, height: 84), flipped: true) { r in
-                NSColor.black.setFill(); r.fill()
-                let c = NSColor(srgbRed: 0.35, green: 0.85, blue: 1, alpha: 1)
-                let attr: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedSystemFont(ofSize: 22, weight: .bold), .foregroundColor: c]
-                ("USB" as NSString).draw(at: CGPoint(x: 14, y: 12), withAttributes: attr)
-                c.withAlphaComponent(0.9).setStroke()
-                let bat = NSBezierPath(roundedRect: CGRect(x: 14, y: 50, width: 70, height: 20), xRadius: 4, yRadius: 4)
-                bat.lineWidth = 3; bat.stroke()
-                c.setFill()
-                CGRect(x: 19, y: 55, width: 50, height: 10).fill()
-                CGRect(x: 86, y: 55, width: 5, height: 10).fill()
                 return true
             }
         }
