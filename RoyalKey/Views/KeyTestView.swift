@@ -50,8 +50,14 @@ struct KeyTestView: View {
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .padding(24)
-        .onAppear(perform: startMonitor)
-        .onDisappear(perform: stopMonitor)
+        .onAppear {
+            startMonitor()
+            SystemHotKeyBlocker.shared.setBlocking(true)
+        }
+        .onDisappear {
+            stopMonitor()
+            SystemHotKeyBlocker.shared.setBlocking(false)
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !useHID { refreshAccess() }
         }
@@ -67,8 +73,8 @@ struct KeyTestView: View {
                 .foregroundStyle(.secondary)
             if useHID {
                 Text(fnDirect
-                     ? "正在直接读取键盘信号，被系统快捷键占用的键（比如 F11 显示桌面）也能测到。这把键盘的固件会报告 FN 键，可以直接按。"
-                     : "正在直接读取键盘信号，被系统快捷键占用的键（比如 F11 显示桌面）也能测到。FN 键本身不发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过；刷了带 FN 通知的固件后可以直接按。")
+                     ? "正在直接读取键盘信号，测试期间系统快捷键暂停（F11 不会显示桌面），切到别的 App 就恢复。这把键盘的固件会报告 FN 键，可以直接按。"
+                     : "正在直接读取键盘信号，测试期间系统快捷键暂停（F11 不会显示桌面），切到别的 App 就恢复。FN 键本身不发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过；刷了带 FN 通知的固件后可以直接按。")
                     .font(.caption).foregroundStyle(.tertiary)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
