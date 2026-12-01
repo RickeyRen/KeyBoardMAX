@@ -22,7 +22,10 @@ struct FirmwareView: View {
                         GainsHero(fw: fw, status: patchStatus(fw), installed: (store.firmwarePatch ?? -1) >= fw.version,
                                   debounce: Int(store.debounce), liveScanHz: liveScanHz,
                                   disabled: store.isFlashing || store.busy, action: { confirm = (fw, false) })
-                        if fw.speedsUp { LatencyCard(fw: fw, debounce: Int(store.debounce)) }
+                        if fw.speedsUp {
+                            SpeedShowcase(fw: fw, debounce: Int(store.debounce))
+                            LatencyCard(fw: fw, debounce: Int(store.debounce))
+                        }
                         FeatureGrid(fw: fw)
                     } else {
                         FWCard {
@@ -339,6 +342,117 @@ private struct GainsHero: View {
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Gain.tint.opacity(0.28)))
+    }
+}
+
+/// 苹果产品页风格的提速展示：一句大标题 + 三个渐变大倍数，下面写清楚从多少到多少。倍数都由实测时序算出。
+private struct SpeedShowcase: View {
+    let fw: ImprovedFirmware
+    let debounce: Int
+    @State private var shown = false
+
+    private func total(_ t: ImprovedFirmware.Timing) -> Double {
+        let l = t.latency(debounce: debounce)
+        return l.scan + l.debounce + l.report + l.usb
+    }
+
+    private var scanFactor: Double { fw.improved.scanHz / fw.stock.scanHz }
+
+    private static func times(_ f: Double) -> String {
+        abs(f - f.rounded()) < 0.05 ? "\(Int(f.rounded()))" : String(format: "%.1f", f)
+    }
+
+    private var headline: String {
+        let f = scanFactor
+        if abs(f - 2) < 0.1 { return "快一倍。" }
+        if f >= 5, f.rounded() > f { return "快近 \(Int(f.rounded())) 倍。" }
+        return "快 \(Self.times(f)) 倍。"
+    }
+
+    private var tagline: String {
+        let stock = Int(fw.stock.scanHz.rounded()), improved = Int(fw.improved.scanHz.rounded())
+        return "同一块主板，同一套灯效。原厂每秒扫键 \(stock) 次，增强固件每秒 \(improved) 次。按下去，就到了。"
+    }
+
+    private struct Stat: Identifiable {
+        let factor: Double
+        let title: String
+        let from: String
+        let to: String
+        var id: String { title }
+    }
+
+    private var stats: [Stat] {
+        let ls = total(fw.stock), li = total(fw.improved)
+        return [
+            Stat(factor: scanFactor, title: "扫描速度",
+                 from: "\(Int(fw.stock.scanHz.rounded()))", to: "\(Int(fw.improved.scanHz.rounded())) Hz"),
+            Stat(factor: fw.improved.reportHz / fw.stock.reportHz, title: "有线回报率",
+                 from: "\(Int(fw.stock.reportHz.rounded()))", to: "\(Int(fw.improved.reportHz.rounded())) Hz"),
+            Stat(factor: ls / li, title: "按键响应",
+                 from: String(format: "%.1f", ls), to: String(format: "%.1f ms", li)),
+        ]
+    }
+
+    var body: some View {
+        VStack(spacing: 30) {
+            VStack(spacing: 12) {
+                Text("增强固件")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Gain.gradient)
+                Text(headline)
+                    .font(.system(size: 56, weight: .bold))
+                    .foregroundStyle(.white)
+                Text(tagline)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.62))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 560)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 14)
+
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(stats.enumerated()), id: \.element.id) { i, st in
+                    if i > 0 {
+                        Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 96).padding(.top, 8)
+                    }
+                    VStack(spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(Self.times(st.factor)).font(.system(size: 64, weight: .bold, design: .rounded))
+                            Text("×").font(.system(size: 36, weight: .bold, design: .rounded))
+                        }
+                        .monospacedDigit()
+                        .foregroundStyle(Gain.gradient)
+                        Text(st.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                        Text("\(st.from) → \(st.to)")
+                            .font(.system(size: 13, weight: .medium)).monospacedDigit()
+                            .foregroundStyle(Color.white.opacity(0.5))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown ? 0 : 18)
+                    .animation(.spring(response: 0.8, dampingFraction: 0.85).delay(0.15 + Double(i) * 0.1), value: shown)
+                }
+            }
+
+            Text(fw.measured ? "扫描速度和回报率为真机实测；按键响应按扫描、去抖和 USB 轮询估算。" : "数据按固件时序估算。")
+                .font(.caption)
+                .foregroundStyle(Color.white.opacity(0.36))
+        }
+        .padding(.vertical, 44)
+        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack {
+                RoundedRectangle(cornerRadius: 22).fill(Color.black)
+                RoundedRectangle(cornerRadius: 22)
+                    .fill(RadialGradient(colors: [Gain.tint.opacity(0.28), .clear], center: .top, startRadius: 0, endRadius: 420))
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .onAppear { withAnimation(.easeOut(duration: 0.7)) { shown = true } }
     }
 }
 
