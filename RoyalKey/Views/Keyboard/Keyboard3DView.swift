@@ -54,13 +54,13 @@ struct Keyboard3DView: NSViewRepresentable {
         // 尺寸单位 = 布局单位（1u 键距 37.4 ≈ 19.05 mm，1 mm ≈ 1.96）
         static let travel: CGFloat = 6.5
         /// 键帽底边比布局里的键大多少（1u 键在布局里是 28，键帽底边 36，键缝约 1.4）
-        static let grow: CGFloat = 8
+        static let grow: CGFloat = 7
         /// 键帽顶面相对底边的收缩（Cherry 高度：顶面比底边窄一圈，并略微靠后）
         static let insetSide: CGFloat = 5.4, insetBack: CGFloat = 3.4, insetFront: CGFloat = 6.4
-        /// 外壳边框：左右、后、前
-        static let padSide: CGFloat = 13, padBack: CGFloat = 13, padFront: CGFloat = 15
+        /// 外壳边框：左右、后、前（按官方尺寸 392 × 143 mm 推算）
+        static let padSide: CGFloat = 22, padBack: CGFloat = 19, padFront: CGFloat = 27
         /// 外壳顶面、底面、键帽底边的高度
-        static let rimTop: CGFloat = 8, caseBottom: CGFloat = -21, capBase: CGFloat = 8.6
+        static let rimTop: CGFloat = 8, caseBottom: CGFloat = -32, capBase: CGFloat = 8.6
         /// 键盘后部抬高的角度（脚撑）
         static let tiltDeg: CGFloat = 4
 
@@ -167,6 +167,10 @@ struct Keyboard3DView: NSViewRepresentable {
 
         func resetView(animated: Bool) {
             yaw = 0; pitch = 42
+            // 调试用：-debug3DView "偏航,俯仰" 指定视角，方便和产品图同角度对比
+            if let v = UserDefaults.standard.string(forKey: "debug3DView")?.split(separator: ",").compactMap({ Double($0) }), v.count == 2 {
+                yaw = v[0]; pitch = v[1]
+            }
             SCNTransaction.begin()
             SCNTransaction.animationDuration = animated ? 0.35 : 0
             applyView()
@@ -252,16 +256,24 @@ struct Keyboard3DView: NSViewRepresentable {
             _ = add(SCNBox(width: W + 6, height: 1, length: D + 6, chamferRadius: 0), plate, at: SCNVector3(0, rimTop - rimH + 0.6, 0))
 
             // 前脸：散热槽 + ROYALAXE 字样
-            let faceH = rimTop - caseBottom - 6
-            let engrave = p.caseTop.blended(withFraction: 0.45, of: p.caseTop.brightnessComponent > 0.5 ? .black : .white) ?? .gray
+            let faceTop = rimTop - rimH - 1.2, faceBottom = caseBottom + 3.5
+            let faceH = faceTop - faceBottom
+            let engrave = p.caseTop.blended(withFraction: 0.55, of: p.caseTop.brightnessComponent > 0.5 ? .black : .white) ?? .gray
             let faceM = SCNMaterial()
             faceM.lightingModel = .physicallyBased
-            faceM.diffuse.contents = Self.frontFaceImage(width: caseW - 30, height: faceH, color: engrave)
+            faceM.diffuse.contents = Self.frontFaceImage(width: caseW - 30, height: faceH, color: engrave,
+                                                           groove: p.caseTop.blended(withFraction: 0.6, of: .black) ?? .black)
             faceM.roughness.contents = 0.6
             faceM.writesToDepthBuffer = false
             let face = add(SCNPlane(width: caseW - 30, height: faceH), faceM,
-                           at: SCNVector3(0, (rimTop + caseBottom) / 2 - 0.5, frontZ + 0.12))
+                           at: SCNVector3(0, (faceTop + faceBottom) / 2, frontZ + 0.12))
             face.castsShadow = false
+
+            // 上沿和前脸之间的分缝
+            let seamM = pbr(p.caseTop.blended(withFraction: 0.5, of: .black) ?? .gray, rough: 0.6)
+            let seam = add(SCNBox(width: caseW - 44, height: 0.7, length: 0.5, chamferRadius: 0.2), seamM,
+                           at: SCNVector3(0, rimTop - rimH, frontZ + 0.05))
+            seam.castsShadow = false
 
             // 四角的转角件（Y98 是撞色的下壳颜色，D98 是深一点的铝件）；前面两个带圆形螺丝孔
             let cornerM = cw.isD98 ? pbr(p.caseTop.blended(withFraction: 0.1, of: .black) ?? p.caseTop, rough: 0.3, metal: 0.65)
@@ -277,6 +289,18 @@ struct Keyboard3DView: NSViewRepresentable {
                             at: SCNVector3(sx * (caseW / 2 - 9 + 0.7), cornerY, cz))
                 }
                 let cx = sx * (caseW / 2 - 9), cy = cornerY
+                // D98 前角侧面的斜纹
+                if cw.isD98 {
+                    let hm = SCNMaterial()
+                    hm.lightingModel = .physicallyBased
+                    hm.diffuse.contents = Self.hatchImage(color: engrave)
+                    hm.roughness.contents = 0.5
+                    hm.writesToDepthBuffer = false
+                    let hn = add(SCNPlane(width: 11, height: cornerH - 9), hm,
+                                 at: SCNVector3(sx * (caseW / 2 + 0.75), cy, frontZ - 8.5),
+                                 euler: SCNVector3(0, sx * CGFloat.pi / 2, 0))
+                    hn.castsShadow = false
+                }
                 let rim = SCNTorus(ringRadius: 3.4, pipeRadius: 0.75)
                 rim.ringSegmentCount = 40
                 _ = add(rim, ringM, at: SCNVector3(cx, cy, frontZ + 0.8), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
@@ -295,7 +319,7 @@ struct Keyboard3DView: NSViewRepresentable {
                 for sx in [-1.0, 1.0] as [CGFloat] {
                     for (i, z) in ([-62, -10, 42] as [CGFloat]).enumerated() {
                         let len: CGFloat = i == 1 ? 30 : 36
-                        let n = add(SCNBox(width: 1.2, height: 8, length: len, chamferRadius: 0.6), winM,
+                        let n = add(SCNBox(width: 1.2, height: 13, length: len, chamferRadius: 0.6), winM,
                                     at: SCNVector3(sx * (caseW / 2 - 0.4), (rimTop + caseBottom) / 2 - 1, caseZ + z))
                         n.castsShadow = false
                     }
@@ -439,6 +463,20 @@ struct Keyboard3DView: NSViewRepresentable {
             }
         }
 
+        /// D98 转角件侧面的斜纹贴图
+        private static func hatchImage(color: NSColor) -> NSImage {
+            NSImage(size: CGSize(width: 110, height: 200), flipped: true) { r in
+                color.setStroke()
+                for i in stride(from: -200.0, through: 110, by: 16) {
+                    let p = NSBezierPath()
+                    p.move(to: CGPoint(x: i, y: r.height)); p.line(to: CGPoint(x: i + r.height, y: 0))
+                    p.lineWidth = 6
+                    p.stroke()
+                }
+                return true
+            }
+        }
+
         private static let roundProfile: NSBezierPath = {
             let p = NSBezierPath()
             p.move(to: CGPoint(x: 0, y: 1))
@@ -486,23 +524,27 @@ struct Keyboard3DView: NSViewRepresentable {
         }
 
         /// 前脸贴图：左右两组横向散热槽，中间偏右是间隔很大的 ROYALAXE
-        private static func frontFaceImage(width: CGFloat, height: CGFloat, color: NSColor) -> NSImage {
+        private static func frontFaceImage(width: CGFloat, height: CGFloat, color: NSColor, groove: NSColor) -> NSImage {
             let s: CGFloat = 4
             return NSImage(size: CGSize(width: width * s, height: height * s), flipped: true) { r in
-                color.setFill()
-                let lineH = 0.9 * s, gap = 2.6 * s
+                // 散热槽是凹进去的：深色槽底，下沿一道细高光
+                groove.setFill()
+                let lineH = 1.2 * s, gap = 2.7 * s
                 func grooves(x0: CGFloat, x1: CGFloat, count: Int) {
                     let total = CGFloat(count - 1) * gap
                     for i in 0..<count {
                         let y = r.midY - total / 2 + CGFloat(i) * gap - lineH / 2
+                        groove.setFill()
                         NSBezierPath(roundedRect: CGRect(x: x0 * r.width, y: y, width: (x1 - x0) * r.width, height: lineH),
                                      xRadius: lineH / 2, yRadius: lineH / 2).fill()
+                        NSColor(white: 1, alpha: 0.35).setFill()
+                        CGRect(x: x0 * r.width + lineH / 2, y: y + lineH, width: (x1 - x0) * r.width - lineH, height: 0.25 * s).fill()
                     }
                 }
                 grooves(x0: 0.035, x1: 0.2, count: 5)
                 grooves(x0: 0.86, x1: 0.965, count: 3)
-                let font = NSFont.systemFont(ofSize: height * s * 0.3, weight: .semibold)
-                let attr: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .kern: height * s * 0.42]
+                let font = NSFont.systemFont(ofSize: height * s * 0.24, weight: .semibold)
+                let attr: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .kern: height * s * 0.36]
                 let text = "ROYALAXE" as NSString
                 let sz = text.size(withAttributes: attr)
                 text.draw(at: CGPoint(x: r.width * 0.5 - sz.width / 2, y: r.midY - sz.height / 2), withAttributes: attr)
