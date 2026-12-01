@@ -59,8 +59,8 @@ struct ImprovedFirmware: Identifiable, Sendable {
     var versionString: String { "\(baseVersion).\(version)" }
 
     static let yc400 = ImprovedFirmware(
-        board: .yc400, version: 10, resource: "yc400-634-improved",
-        sha256: "379ba224c949b98ff63fd454c49d4dcd98ad9d5538b6803d08caaba31527905c",
+        board: .yc400, version: 11, resource: "yc400-634-improved",
+        sha256: "2cc4b0967145223e1eab8a6e3c5a3f4c7118cb4950ae946bb970b3e26d4e3baf",
         appPID: 0x4007, bootPID: 0x4001, deviceIDs: [634, 2486],
         title: "旧款主板（yc400）", baseVersion: "4.10",
         // 实测（扫键计数器，白色 D98）：原厂定时 122.6 Hz（一轮 8.16 ms）。19 格里每格都要用 GPIO 逐位给灯驱芯片送数据，
@@ -71,7 +71,7 @@ struct ImprovedFirmware: Identifiable, Sendable {
             Feature(icon: "switch.2", title: "三模切换方式", detail: "开关、Fn + 小键盘 / * -，或两者都用"),
             Feature(icon: "fn", title: "Fn 键通知", detail: "按下、松开都告诉驱动，按键测试能测到 Fn"),
             Feature(icon: "checkmark.shield", title: "扫键不等灯光", detail: "在每列灯切换的全黑瞬间扫键，每秒 1000 次以上，灯光一点不闪"),
-            Feature(icon: "waveform.path.ecg", title: "扫键计数器", detail: "实时显示键盘真实的扫描率"),
+            Feature(icon: "waveform.path.ecg", title: "扫键计数器", detail: "实时显示键盘真实的扫描率，2.4G 下也能看"),
             Feature(icon: "cross.case", title: "救砖入口", detail: "拔线后按住 Esc 再插上，进刷机模式重刷"),
             Feature(icon: "number", title: "固件版本号", detail: "驱动认得出增强固件和版本，刷完自动核对"),
         ])

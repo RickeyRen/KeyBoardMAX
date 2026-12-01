@@ -20,7 +20,7 @@ final class KeyboardStore {
     /// 调试：-debugStatusFile <路径> 时把连接状态写进这个文件（截不了图时排查连接用）
     func debugDump(_ extra: String = "") {
         guard let path = UserDefaults.standard.string(forKey: "debugStatusFile") else { return }
-        let line = "\(Date()) status=\(status) receiver=\(viaReceiver) waiting=\(receiverWaiting) fw=\(firmware.map { String($0, radix: 16) } ?? "-") id=\(deviceID.map(String.init) ?? "-") battery=\(battery.map { "\($0.level)/\($0.state)" } ?? "-") \(extra)\n"
+        let line = "\(Date()) status=\(status) receiver=\(viaReceiver) waiting=\(receiverWaiting) fw=\(firmware.map { String($0, radix: 16) } ?? "-") id=\(deviceID.map(String.init) ?? "-") battery=\(battery.map { "\($0.level)/\($0.state)" } ?? "-") patch=\(firmwarePatch.map(String.init) ?? "-") \(extra)\n"
         if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
         else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
     }
@@ -284,7 +284,12 @@ final class KeyboardStore {
 
     /// 原厂固件对 0x3A 要么不回显、要么原样留着哨兵，两种都算不支持。顺便读出增强固件版本号
     private func probeModeSource() async -> ModeSourceState? {
-        guard let r = try? await io({ try $0.query(ModeSourceState.query()) }) else { firmwarePatch = nil; return nil }
+        let r: [UInt8]
+        do { r = try await io({ try $0.query(ModeSourceState.query()) }) } catch {
+            debugDump("0x3A failed: \(error.localizedDescription)")
+            firmwarePatch = nil; return nil
+        }
+        debugDump("0x3A reply: " + r.prefix(16).map { String(format: "%02x", $0) }.joined(separator: " "))
         firmwarePatch = ModeSourceState.patchVersion(r)
         // 调试用：-debugStockFirmware YES 让驱动把这把键盘当成原厂固件显示（只影响界面，不改键盘）
         if UserDefaults.standard.bool(forKey: "debugStockFirmware") { firmwarePatch = nil; return nil }

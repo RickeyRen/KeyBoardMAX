@@ -94,6 +94,10 @@ for s in (0, 1, 2):
     check(f'0x3A set {s}', (buf[2:5], rb(mu, CFG + 0x1F), rb(mu, LAST), rb(mu, DIRTY), resp, rb(mu, BUSY), ok),
           (bytes([s, 4, 4]), bytes([s]), b'\xa5', b'\x01', (0x40, 0), b'\x01', True))
 mu = mk(src=1)
+buf, resp, ok = cmd(mu, [0xBA, 0])
+check('0xBA get (2.4G alias)', (buf[0], buf[2:5], resp, rb(mu, BUSY), ok), (0xBA, buf[2:5], (0x40, 0), b'\x01', True))
+buf, resp, ok = cmd(mu, [0xBB, 0])
+check('0xBB not ours', (resp, rb(mu, BUSY), ok), ((0, 0), b'\x00', True))
 buf, resp, ok = cmd(mu, [0x3A, 1, 3])
 check('0x3A set invalid 3', (buf[2], rb(mu, CFG + 0x1F), rb(mu, DIRTY), ok), (1, b'\x01', b'\x00', True))
 mu = mk(src=1)

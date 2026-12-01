@@ -46,8 +46,17 @@ final class KeyboardDevice: @unchecked Sendable {
 
     // MARK: 底层
 
-    private func setReport(_ packet: [UInt8]) throws {
+    /// 经接收器时 0x3A 改发 0xBA：键盘无线收到命令后只给最高位为 1 的命令回应答，增强固件 4.10.11 起把 0xBA 当 0x3A 处理。
+    /// 校验和是前 7 字节之和的补数，命令码加 0x80，校验字节就减 0x80。读回的应答再把 0xBA 换回 0x3A，上层不用管。
+    private static let aliasFrom: UInt8 = 0x3A, aliasTo: UInt8 = 0xBA
+
+    private func setReport(_ packet0: [UInt8]) throws {
         guard !closed else { throw HIDError.disconnected }
+        var packet = packet0
+        if splitReply, packet.count > 7, packet[0] == Self.aliasFrom {
+            packet[0] = Self.aliasTo
+            packet[7] = packet[7] &- 0x80
+        }
         let r = packet.withUnsafeBufferPointer {
             IOHIDDeviceSetReport(device, kIOHIDReportTypeFeature, 0, $0.baseAddress!, $0.count)
         }
@@ -63,7 +72,11 @@ final class KeyboardDevice: @unchecked Sendable {
             IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, 0, $0.baseAddress!, &len)
         }
         guard r == kIOReturnSuccess else { throw HIDError.readFailed(r) }
-        if splitReply { return Array(buf[Proto.packetSize..<min(len, size)]) }
+        if splitReply {
+            var reply = Array(buf[Proto.packetSize..<min(len, size)])
+            if reply.first == Self.aliasTo { reply[0] = Self.aliasFrom }
+            return reply
+        }
         return Array(buf.prefix(len))
     }
 
