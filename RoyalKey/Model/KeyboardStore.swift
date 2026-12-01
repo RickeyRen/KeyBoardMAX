@@ -29,6 +29,8 @@ final class KeyboardStore {
     var sleep = SleepTimes()
     /// 模式切换方式；nil = 固件不支持（原厂固件）
     var modeSource: ModeSourceState?
+    /// 改进固件版本：nil = 原厂固件，0 = 早期改进固件（没有版本号），1、2… = 带版本号的改进固件
+    private(set) var firmwarePatch: Int?
     /// 当前配置档的键位表（512 字节）
     var matrix: [UInt8] = []
 
@@ -81,6 +83,8 @@ final class KeyboardStore {
         status = .searching
         firmware = nil
         deviceID = nil
+        firmwarePatch = nil
+        modeSource = nil
     }
 
     // MARK: 后台执行
@@ -198,9 +202,10 @@ final class KeyboardStore {
         }
     }
 
-    /// 原厂固件对 0x3A 要么不回显、要么原样留着哨兵，两种都算不支持
+    /// 原厂固件对 0x3A 要么不回显、要么原样留着哨兵，两种都算不支持。顺便读出改进固件版本号
     private func probeModeSource() async -> ModeSourceState? {
-        guard let r = try? await io({ try $0.query(ModeSourceState.query()) }) else { return nil }
+        guard let r = try? await io({ try $0.query(ModeSourceState.query()) }) else { firmwarePatch = nil; return nil }
+        firmwarePatch = ModeSourceState.patchVersion(r)
         return ModeSourceState.decode(r)
     }
 
@@ -289,7 +294,7 @@ final class KeyboardStore {
     }
 
     /// 旧款主板有三把（粉色 Y98、白色 D98、黑色 D98），没标记过就得问用户；SoC 主板只有黄色 Y98 一把
-    var needsIdentify: Bool { status == .ready && !isSoC && boardTag == nil && pendingTag == nil }
+    var needsIdentify: Bool { status == .ready && !isSoC && boardTag == nil && pendingTag == nil && !isFlashing }
 
     /// 正在写入的身份（写入要几秒，先让界面切过去）
     private var pendingTag: KeyboardColorway?
@@ -406,5 +411,138 @@ final class KeyboardStore {
             try await io { try $0.write(Proto.packet([Proto.Cmd.reset.rawValue], checksum: .bit7), postDelay: 1500) }
         }
         await reloadAll()
+    }
+
+    // MARK: 刷改进固件
+
+    enum FlashPhase: Equatable {
+        case idle
+        case backingUp
+        case enteringBoot
+        case waitingBoot
+        case writing(sent: Int, total: Int)
+        case finishing
+        case rebooting
+        case restoring
+        case done(String)
+        case failed(String)
+
+        var isActive: Bool {
+            switch self {
+            case .idle, .done, .failed: false
+            default: true
+            }
+        }
+    }
+
+    private(set) var flashPhase: FlashPhase = .idle
+    var isFlashing: Bool { flashPhase.isActive }
+    /// 刷机前自动备份存到哪（恢复失败时用户可以在设置页手动导入）
+    private(set) var lastFlashBackup: URL?
+
+    /// 这把键盘能刷的改进固件
+    var improvedFirmware: ImprovedFirmware? { ImprovedFirmware.forDevice(deviceID) }
+
+    func clearFlashResult() { if !isFlashing { flashPhase = .idle } }
+
+    /// 刷入改进固件。
+    /// - 正常：备份全部配置（同时存到磁盘）→ 进刷机模式写入 → 等键盘重启回来、读到新版本号 → 恢复配置和三模切换方式。
+    ///   刷机会把键盘里的设置恢复成固件默认值（固件镜像包含配置页），所以一定要先备份。
+    /// - 救砖（`rescue`）：键盘已经停在刷机模式、没有正常接口，没法备份，直接写入。
+    func flashImproved(_ fw: ImprovedFirmware, rescue: Bool = false) async {
+        guard !isFlashing else { return }
+        let image: FirmwareImage
+        do { image = try fw.load() } catch { flashPhase = .failed(error.localizedDescription); return }
+
+        var backup: KeyboardBackup?
+        var savedSource: ModeSource?
+        if !rescue {
+            guard isConnected, let id = deviceID, fw.deviceIDs.contains(id) else {
+                flashPhase = .failed("这把键盘（设备号 \(deviceID.map(String.init) ?? "未知")）不能刷\(fw.title)的固件")
+                return
+            }
+            flashPhase = .backingUp
+            guard let b = await makeBackup() else {
+                flashPhase = .failed("备份配置失败，没有刷机。\(lastError ?? "")")
+                return
+            }
+            do {
+                lastFlashBackup = try saveFlashBackup(b)
+            } catch {
+                flashPhase = .failed("备份文件存不下来，没有刷机：\(error.localizedDescription)")
+                return
+            }
+            backup = b
+            savedSource = modeSource?.source
+        }
+
+        let dev = rescue ? nil : device
+        flashPhase = rescue ? .waitingBoot : .enteringBoot
+        do {
+            _ = try await Task.detached(priority: .userInitiated) { [weak self] in
+                try FirmwareFlasher.flash(image, bootPID: fw.bootPID,
+                                          enterBoot: dev.map { d in { try d.sendOnly($0) } },
+                                          progress: { step in
+                    Task { @MainActor in self?.flashStep(step) }
+                })
+            }.value
+        } catch {
+            flashPhase = .failed("刷机没完成：\(error.localizedDescription)\n键盘可能停在刷机模式。拔掉线等 3 秒、按住 Esc 再插上，然后在这一页点“救砖”。")
+            return
+        }
+
+        flashPhase = .rebooting
+        let ok = await waitUntil(seconds: 60) { [self] in status == .ready && firmwarePatch == fw.version }
+        guard ok else {
+            let now = firmwarePatch.map { "改进版 v\($0)" } ?? (isConnected ? "原厂固件" : "键盘没回来")
+            flashPhase = .failed("写入完成了，但键盘重启后没读到新固件版本（现在：\(now)）。可以再刷一次；配置备份在 \(lastFlashBackup?.lastPathComponent ?? "—")。")
+            return
+        }
+
+        if let backup {
+            flashPhase = .restoring
+            lastError = nil
+            await restore(backup)
+            if let savedSource, modeSource?.source != savedSource { await applyModeSource(savedSource) }
+            if let e = lastError {
+                flashPhase = .failed("固件已刷入 v\(fw.version)，但恢复配置时出错：\(e)。备份文件：\(lastFlashBackup?.path ?? "—")")
+                return
+            }
+        }
+        flashPhase = .done(backup == nil ? "已刷入改进固件 v\(fw.version)" : "已刷入改进固件 v\(fw.version)，原来的配置已恢复")
+    }
+
+    private func flashStep(_ step: FirmwareFlasher.Step) {
+        switch flashPhase {
+        case .enteringBoot, .waitingBoot, .writing, .finishing: break
+        default: return          // 进度回调是异步送过来的，已经进入下一阶段就不要倒回去
+        }
+        switch step {
+        case .enteringBoot: flashPhase = .enteringBoot
+        case .waitingBoot: flashPhase = .waitingBoot
+        case let .writing(sent, total): flashPhase = .writing(sent: sent, total: total)
+        case .finishing: flashPhase = .finishing
+        }
+    }
+
+    private func waitUntil(seconds: Double, _ cond: () -> Bool) async -> Bool {
+        let end = Date.now.addingTimeInterval(seconds)
+        while Date.now < end {
+            if cond() { return true }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        return cond()
+    }
+
+    private func saveFlashBackup(_ b: KeyboardBackup) throws -> URL {
+        let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("RoyalKey/刷机前备份", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let name = "\(colorway.shortName) \(f.string(from: .now)).json"
+        let url = dir.appendingPathComponent(name)
+        try b.encoded().write(to: url, options: .atomic)
+        return url
     }
 }

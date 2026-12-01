@@ -66,7 +66,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .keyTest: "检查每个键是否正常"
         case .performance: "扫描率、回报率和按键抖动"
         case .settings: "按键选项、回报率、休眠"
-        case .firmware: "查看和修改固件包，不刷机"
+        case .firmware: "刷入改进固件、救砖"
         }
     }
 }
@@ -82,7 +82,7 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 280)
         } detail: {
             ZStack {
-                // 固件工具只处理文件，不需要连键盘
+                // 固件页不连键盘也要能进（救砖、刷机过程中键盘会断开重连）
                 if router.page == .firmware {
                     FirmwareView()
                 } else {

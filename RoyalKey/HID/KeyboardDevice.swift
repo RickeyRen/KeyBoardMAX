@@ -152,6 +152,11 @@ final class KeyboardDevice: @unchecked Sendable {
         }
     }
 
+    /// 只发不等（进刷机模式的命令：键盘收到后马上重启，不会再应答）
+    func sendOnly(_ packet: [UInt8]) throws {
+        try queue.sync { try setReport(packet) }
+    }
+
     func writeMatrix(profile: UInt8, matrix: [UInt8]) throws {
         try queue.sync {
             for p in Proto.matrixWritePackets(profile: profile, matrix: matrix) {
