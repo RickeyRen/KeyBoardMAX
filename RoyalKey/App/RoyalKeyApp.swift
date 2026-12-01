@@ -229,10 +229,15 @@ private struct DeviceCard: View {
     private var statusText: String {
         switch store.status {
         case .ready:
-            if let v = store.firmwareVersionText { return "USB · 固件 \(v)" }
-            return "USB 已连接"
+            let link = store.viaReceiver ? "2.4G" : "USB"
+            var parts = [link]
+            if let b = store.battery, store.viaReceiver {
+                parts.append(b.state == 1 ? "充电中 \(b.level)%" : b.state == 2 ? "已充满" : "电量 \(b.level)%")
+            }
+            if let v = store.firmwareVersionText { parts.append("固件 \(v)") }
+            return parts.joined(separator: " · ")
         case .loading: return "正在读取…"
-        case .searching: return "未连接"
+        case .searching: return store.receiverWaiting ? "接收器已插上，等键盘连上" : "未连接"
         case .failed: return "连接出错"
         }
     }
@@ -341,18 +346,21 @@ private struct StatusOverlay: View {
 // MARK: - 空状态
 
 private struct SearchingView: View {
+    @Environment(KeyboardStore.self) private var store
     @State private var pulse = false
     var body: some View {
         VStack(spacing: 18) {
             ZStack {
                 Circle().stroke(Color.accentColor.opacity(0.25), lineWidth: 2)
                     .frame(width: 120, height: 120).scaleEffect(pulse ? 1.25 : 0.9).opacity(pulse ? 0 : 1)
-                Image(systemName: "cable.connector.horizontal")
+                Image(systemName: store.receiverWaiting ? "dot.radiowaves.left.and.right" : "cable.connector.horizontal")
                     .font(.system(size: 44, weight: .light)).foregroundStyle(.secondary)
             }
             .frame(height: 140)
             Text("连接你的 ROYALAXE Y98").font(.title2.weight(.semibold))
-            Text("用 USB 线把键盘接到这台 Mac，并把键盘模式开关拨到有线。\n2.4G 和蓝牙模式下暂时不能修改设置。")
+            Text(store.receiverWaiting
+                 ? "2.4G 接收器已经插上，但键盘还没连上它。\n把键盘拨到 2.4G 并按任意键唤醒；如果还是不行，用 USB 线连接并拨到有线。"
+                 : "用 USB 线把键盘接到这台 Mac 并拨到有线，\n或者插上键盘自带的 2.4G 接收器、把键盘拨到 2.4G。蓝牙模式下不能修改设置。")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
         }
         .onAppear { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true } }

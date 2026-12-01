@@ -24,7 +24,11 @@ struct FirmwareView: View {
                     if let fw = store.improvedFirmware {
                         GainsHero(fw: fw, status: patchStatus(fw), installed: (store.firmwarePatch ?? -1) >= fw.version,
                                   debounce: Int(store.debounce), liveScanHz: liveScanHz,
-                                  disabled: store.isFlashing || store.busy, action: { confirm = (fw, false) })
+                                  disabled: store.isFlashing || store.busy || store.viaReceiver, action: { confirm = (fw, false) })
+                        if store.viaReceiver {
+                            Label("现在经 2.4G 接收器连着，不能刷机。要刷增强固件，请插上 USB 线、把键盘拨到有线。", systemImage: "cable.connector.horizontal")
+                                .font(.callout).foregroundStyle(.orange)
+                        }
                         if fw.speedsUp {
                             let live = (store.firmwarePatch ?? -1) >= fw.version ? settledScanHz : nil
                             SpeedShowcase(fw: fw, debounce: Int(store.debounce), liveScanHz: live)

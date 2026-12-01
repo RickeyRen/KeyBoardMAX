@@ -22,6 +22,13 @@ final class KeyboardStore {
     private(set) var serial: String?
     /// USB 连接速度（IORegistry 的 USBSpeed：0 低速、1 全速、2 高速、3 超高速）
     private(set) var usbSpeed: Int?
+    /// 经 2.4G 接收器连着（键盘拨在 2.4G）：能改设置、能看电量；不能刷机（刷机要插线、拨到有线）
+    private(set) var viaReceiver = false
+    /// 接收器插着，但键盘没连上它（关机、拨在别的模式、或者没配对）
+    private(set) var receiverWaiting = false
+    /// 电量（GET_BATTERY 0x83）：level = [1]，state = [2]（0 用电池、1 充电中、2 已充满；有线时固件固定回 1）。
+    /// 只在经接收器连着时有意义：插线、有线模式下电量字节不更新
+    private(set) var battery: (level: Int, state: Int)?
 
     var profile: UInt8 = 0
     var reportRate = 1000
@@ -43,8 +50,8 @@ final class KeyboardStore {
 
     let layout = KeyboardLayout.y98
     static let profileCount: UInt8 = 3
-    /// 634 = Y98 老版（yc400）；909 = Y98 SoC 版、2487 = D98 SoC 版（yc500，同一块板子）
-    static let knownDeviceIDs: Set<Int> = [634, 909, 2487]
+    /// 634 = Y98 老版（yc400）；2486 = D98 老版（原厂驱动里接收器那条配置用的编号）；909 = Y98 SoC 版、2487 = D98 SoC 版（yc500，同一块板子）
+    static let knownDeviceIDs: Set<Int> = [634, 2486, 909, 2487]
     /// SoC 版的连接模式编号不同（0–4 蓝牙、5 2.4G、6 有线）
     var isSoC: Bool { deviceID == 909 || deviceID == 2487 }
 
@@ -65,7 +72,15 @@ final class KeyboardStore {
     // MARK: 连接
 
     private func attach(_ dev: IOHIDDevice) {
-        guard device == nil else { return }
+        let isReceiver = HIDMonitor.isReceiver(dev)
+        // 接收器和有线同时在：有线优先（拨到有线以后接收器那头的键盘就掉线了）
+        if let d = device {
+            guard viaReceiver, !isReceiver else { return }
+            log.notice("wired keyboard attached, dropping receiver")
+            receiverTask?.cancel()
+            d.close()
+            device = nil
+        }
         let kd = KeyboardDevice(device: dev)
         let r = kd.open()
         guard r == kIOReturnSuccess else {
@@ -73,15 +88,52 @@ final class KeyboardStore {
             return
         }
         device = kd
+        viaReceiver = isReceiver
+        receiverWaiting = false
+        battery = nil
         log.notice("attach pid=\(IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int ?? 0, privacy: .public) phase=\(String(describing: self.flashPhase), privacy: .public)")
         serial = IOHIDDeviceGetProperty(dev, kIOHIDSerialNumberKey as CFString) as? String
         usbSpeed = IORegistryEntrySearchCFProperty(IOHIDDeviceGetService(dev), kIOServicePlane, "USBSpeed" as CFString, kCFAllocatorDefault,
                                                    IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) as? Int
-        Task { await reloadAll() }
+        if isReceiver { startReceiverLoop() } else { Task { await reloadAll() } }
+    }
+
+    @ObservationIgnored private var receiverTask: Task<Void, Never>?
+
+    /// 经接收器：键盘可能还没连上（关机 / 没拨到 2.4G），读不到就每 3 秒重试；连上以后每分钟刷新一次电量
+    private func startReceiverLoop() {
+        receiverTask?.cancel()
+        receiverTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.viaReceiver, self.device != nil else { return }
+                if self.status != .ready, !self.isFlashing {
+                    await self.reloadAll()
+                    if self.status != .ready {
+                        self.receiverWaiting = true
+                        self.status = .searching
+                        try? await Task.sleep(for: .seconds(3))
+                        continue
+                    }
+                    self.receiverWaiting = false
+                } else if !self.busy {
+                    await self.refreshBattery()
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+
+    func refreshBattery() async {
+        guard viaReceiver, let r = try? await io({ try $0.query(Proto.query(.getBattery)) }) else { return }
+        battery = (Int(r[1]), Int(r[2]))
     }
 
     private func remove(_ dev: IOHIDDevice) {
         guard let d = device, d.device == dev else { return }
+        receiverTask?.cancel()
+        viaReceiver = false
+        receiverWaiting = false
+        battery = nil
         log.notice("remove phase=\(String(describing: self.flashPhase), privacy: .public)")
         d.close()
         device = nil
@@ -134,6 +186,8 @@ final class KeyboardStore {
             firmware = UInt16(rev[2]) << 8 | UInt16(rev[1])
             let info = try await io { try $0.query(Proto.query(.getInfo)) }
             deviceID = Int(info[2]) << 8 | Int(info[1])
+            // 接收器在键盘没连上时可能回空包：读不出版本 / 设备号就当没连上
+            if viaReceiver, firmware == 0 || deviceID == 0 { throw HIDError.disconnected }
             let prof = try await io { try $0.query(Proto.query(.getProfile)) }
             profile = min(prof[1], Self.profileCount - 1)
             try await loadProfileData()
@@ -142,6 +196,10 @@ final class KeyboardStore {
             let sl = try await io { try $0.query(Proto.query(.getSleep)) }
             sleep = SleepTimes.decode(sl)
             modeSource = await probeModeSource()
+            if viaReceiver {
+                let b = try await io { try $0.query(Proto.query(.getBattery)) }
+                battery = (Int(b[1]), Int(b[2]))
+            }
             status = .ready
         } catch {
             status = .failed(error.localizedDescription)
@@ -528,6 +586,10 @@ final class KeyboardStore {
         var backup: KeyboardBackup?
         var savedSource: ModeSource?
         if !rescue {
+            guard !viaReceiver else {
+                flashPhase = .failed("经 2.4G 接收器不能刷机：请插上 USB 线、把键盘拨到有线再刷")
+                return
+            }
             guard isConnected, let id = deviceID, fw.deviceIDs.contains(id) else {
                 flashPhase = .failed("这把键盘（设备号 \(deviceID.map(String.init) ?? "未知")）不能刷\(fw.title)的固件")
                 return
