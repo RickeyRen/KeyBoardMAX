@@ -38,13 +38,14 @@ enum KeyboardColorway: String, CaseIterable, Identifiable, Sendable {
         }
         switch self {
         case .y98Pink:
-            return Palette(caseTop: c(0xF3D6DB), caseBase: c(0xE5345C), plate: c(0xF4ECEE),
+            return Palette(caseTop: c(0xEDC3CB), caseBase: c(0xE5345C), plate: c(0xF4ECEE),
                            alphaCap: c(0xF7DCE0), accentCap: c(0xE8375E),
                            alphaLegend: c(0xD9466A), accentLegend: c(0xFFF4F6), sideLegends: false)
         case .y98Yellow:
-            return Palette(caseTop: c(0x3B3C40), caseBase: c(0xC9972B), plate: c(0x1B1B1D),
-                           alphaCap: c(0x2A2B2F), accentCap: c(0xF3A91E),
-                           alphaLegend: c(0xECECEC), accentLegend: c(0x26262A), sideLegends: false)
+            // 蒸汽朋克：灰色上盖、黄色下壳，深灰字母键配黄色功能键（对照评测实拍）
+            return Palette(caseTop: c(0x8C8F94), caseBase: c(0xF2AE1C), plate: c(0xA9ACB0),
+                           alphaCap: c(0x45474D), accentCap: c(0xF5B223),
+                           alphaLegend: c(0xE6E6E6), accentLegend: c(0x4E4A42), sideLegends: false)
         case .d98White:
             return Palette(caseTop: c(0xD9DADD), caseBase: c(0xC9CACD), plate: c(0xE8E8E8),
                            alphaCap: c(0xEDEDEB), accentCap: c(0xEDEDEB),

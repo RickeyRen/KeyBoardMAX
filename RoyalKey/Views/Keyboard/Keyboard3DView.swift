@@ -263,21 +263,30 @@ struct Keyboard3DView: NSViewRepresentable {
                            at: SCNVector3(0, (rimTop + caseBottom) / 2 - 0.5, frontZ + 0.12))
             face.castsShadow = false
 
-            // 前角的转角件：圆形螺丝孔（Y98 粉/黄是撞色件）
-            let cornerM = cw.isD98 ? pbr(p.caseTop.blended(withFraction: 0.08, of: .black) ?? p.caseTop, rough: 0.3, metal: 0.65)
-                                   : pbr(p.caseBase, rough: 0.4)
+            // 四角的转角件（Y98 是撞色的下壳颜色，D98 是深一点的铝件）；前面两个带圆形螺丝孔
+            let cornerM = cw.isD98 ? pbr(p.caseTop.blended(withFraction: 0.1, of: .black) ?? p.caseTop, rough: 0.3, metal: 0.65)
+                                   : pbr(p.caseBase, rough: 0.42)
             let holeM = pbr(NSColor(white: 0.06, alpha: 1), rough: 0.5)
-            let ringM = pbr(NSColor(white: 0.55, alpha: 1), rough: 0.25, metal: 1)
+            let ringM = pbr(NSColor(white: 0.6, alpha: 1), rough: 0.22, metal: 1)
+            let cornerH = rimTop - caseBottom - 3.5
+            let cornerY = caseBottom + cornerH / 2 + 0.6
             for sx in [-1.0, 1.0] as [CGFloat] {
-                let cx = sx * (caseW / 2 - 11), cy = (rimTop + caseBottom) / 2 - 1
-                let cap = SCNCylinder(radius: 7.5, height: 2.2)
-                cap.radialSegmentCount = 48
-                _ = add(cap, cornerM, at: SCNVector3(cx, cy, frontZ + 0.6), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
-                let rim = SCNTorus(ringRadius: 3.6, pipeRadius: 0.8)
+                for sz in [-1.0, 1.0] as [CGFloat] {
+                    let cz = sz > 0 ? frontZ - 8 + 0.7 : caseZ - caseD / 2 + 8 - 0.7
+                    _ = add(SCNBox(width: 18, height: cornerH, length: 16, chamferRadius: 4.5), cornerM,
+                            at: SCNVector3(sx * (caseW / 2 - 9 + 0.7), cornerY, cz))
+                }
+                let cx = sx * (caseW / 2 - 9), cy = cornerY
+                let rim = SCNTorus(ringRadius: 3.4, pipeRadius: 0.75)
                 rim.ringSegmentCount = 40
-                _ = add(rim, ringM, at: SCNVector3(cx, cy, frontZ + 1.7), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
-                let hole = SCNCylinder(radius: 2.9, height: 0.6)
-                _ = add(hole, holeM, at: SCNVector3(cx, cy, frontZ + 1.5), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
+                _ = add(rim, ringM, at: SCNVector3(cx, cy, frontZ + 0.8), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
+                let hole = SCNCylinder(radius: 2.7, height: 0.6)
+                _ = add(hole, holeM, at: SCNVector3(cx, cy, frontZ + 0.55), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
+                // Y98：两侧是撞色的下壳
+                if !cw.isD98 {
+                    _ = add(SCNBox(width: 1.2, height: cornerH - 2, length: caseD - 30, chamferRadius: 0.6), cornerM,
+                            at: SCNVector3(sx * (caseW / 2 + 0.05), cornerY, caseZ))
+                }
             }
 
             // 侧面：D98 的镂空窗，Y98 是光面
@@ -293,40 +302,55 @@ struct Keyboard3DView: NSViewRepresentable {
                 }
             }
 
-            // 右上角：三模切换开关。深色金属凹槽里一条横向滑槽，上面是镀铬的梯形滑块，三档对应三种连接方式。
-            // 驱动只在有线模式下工作，所以滑块画在有线档
-            let bayX: CGFloat = 683 - W / 2, bayZ: CGFloat = 14 - D / 2
-            let bayM = pbr(p.caseTop.brightnessComponent > 0.5 ? NSColor(white: 0.5, alpha: 1)
-                           : (p.caseTop.blended(withFraction: 0.45, of: .black) ?? .darkGray), rough: 0.3, metal: 0.6)
-            let bayShape = SCNShape(path: Self.roundedRect(CGRect(x: -30, y: -12.5, width: 60, height: 25), 5), extrusionDepth: 3)
+            // 右上角：三模切换拨杆。圆角的拉丝金属底板，中间一条长槽，镀铬的圆弧拨杆倒向一侧，
+            // 另一头槽里露出一小块黄色档位标记。驱动只在有线模式下工作，拨杆画在一端
+            let bayX: CGFloat = 683 - W / 2, bayZ: CGFloat = 13 - D / 2
+            let bayTop = rimTop + 0.4
+            let bayM = pbr(p.caseTop.brightnessComponent > 0.5 ? NSColor(srgbRed: 0.47, green: 0.45, blue: 0.49, alpha: 1)
+                                                               : NSColor(white: 0.24, alpha: 1), rough: 0.34, metal: 0.75)
+            let bayShape = SCNShape(path: Self.roundedRect(CGRect(x: -28, y: -13.5, width: 56, height: 27), 6), extrusionDepth: 4)
             bayShape.chamferMode = .front
-            bayShape.chamferRadius = 0.8
+            bayShape.chamferRadius = 1
             bayShape.chamferProfile = Self.roundProfile
-            _ = add(bayShape, bayM, at: SCNVector3(bayX, rimTop - 1.6, bayZ), euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
-            // 滑槽
-            let slotM = pbr(NSColor(white: 0.03, alpha: 1), rough: 0.7)
-            _ = add(SCNBox(width: 46, height: 0.6, length: 9, chamferRadius: 0.3), slotM, at: SCNVector3(bayX, rimTop - 0.05, bayZ + 2))
-            // 档位刻线
-            let tickM = SCNMaterial()
-            tickM.lightingModel = .constant
-            tickM.diffuse.contents = NSColor(white: 0.85, alpha: 1)
-            let detents: [CGFloat] = [-13, 0, 13]
-            for dx in detents {
-                let t = add(SCNBox(width: 1.4, height: 0.3, length: 3.2, chamferRadius: 0.2), tickM, at: SCNVector3(bayX + dx, rimTop - 0.05, bayZ - 6.5))
-                t.castsShadow = false
-            }
-            // 镀铬滑块：截面是梯形（下宽上窄），顶上一道防滑槽
-            let chrome = pbr(NSColor(white: 0.95, alpha: 1), rough: 0.25, metal: 0.45)
-            let trap = NSBezierPath()
-            trap.move(to: CGPoint(x: -8.5, y: 0)); trap.line(to: CGPoint(x: 8.5, y: 0))
-            trap.line(to: CGPoint(x: 5, y: 9)); trap.line(to: CGPoint(x: -5, y: 9)); trap.close()
-            let slider = SCNShape(path: trap, extrusionDepth: 10)
-            slider.chamferMode = .both
-            slider.chamferRadius = 0.7
-            slider.chamferProfile = Self.roundProfile
-            let sliderX = bayX + detents[0]
-            _ = add(slider, chrome, at: SCNVector3(sliderX, rimTop - 0.3, bayZ + 2))
-            _ = add(SCNBox(width: 7, height: 0.4, length: 1.2, chamferRadius: 0.2), slotM, at: SCNVector3(sliderX, rimTop + 8.8, bayZ + 2))
+            _ = add(bayShape, bayM, at: SCNVector3(bayX, bayTop - 2, bayZ), euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
+            // 长槽：黑色凹槽 + 一圈亮边
+            let slotM = pbr(NSColor(white: 0.025, alpha: 1), rough: 0.8)
+            _ = add(SCNShape(path: Self.roundedRect(CGRect(x: -19, y: -5, width: 38, height: 10), 3.5), extrusionDepth: 0.3), slotM,
+                    at: SCNVector3(bayX, bayTop + 0.02, bayZ), euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
+            let chrome = pbr(NSColor(white: 0.93, alpha: 1), rough: 0.16, metal: 1)
+            let lip = Self.roundedRect(CGRect(x: -20.2, y: -6.2, width: 40.4, height: 12.4), 4.4)
+            lip.append(Self.roundedRect(CGRect(x: -19, y: -5, width: 38, height: 10), 3.5).reversed)
+            lip.windingRule = .evenOdd
+            let lipShape = SCNShape(path: lip, extrusionDepth: 0.5)
+            lipShape.chamferRadius = 0.2
+            _ = add(lipShape, chrome, at: SCNVector3(bayX, bayTop + 0.1, bayZ), euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
+            // 拨杆：横放的胶囊压扁成圆弧面，倒向左侧
+            let lever = SCNCapsule(capRadius: 4.3, height: 28)
+            lever.radialSegmentCount = 40
+            let ln = add(lever, chrome, at: SCNVector3(bayX - 3, bayTop + 2.6, bayZ),
+                         euler: SCNVector3(0, 0, CGFloat.pi / 2 + 11 * .pi / 180))
+            ln.scale = SCNVector3(1, 1, 1.05)
+            // 拨杆根部的转轴
+            let axle = SCNCylinder(radius: 1.6, height: 9)
+            _ = add(axle, ringM, at: SCNVector3(bayX + 6, bayTop + 0.8, bayZ), euler: SCNVector3(CGFloat.pi / 2, 0, 0))
+            // 黄色档位标记
+            let tagM = SCNMaterial()
+            tagM.lightingModel = .physicallyBased
+            tagM.diffuse.contents = NSColor(srgbRed: 0.98, green: 0.78, blue: 0.2, alpha: 1)
+            tagM.emission.contents = NSColor(srgbRed: 0.35, green: 0.26, blue: 0.04, alpha: 1)
+            tagM.roughness.contents = 0.4
+            _ = add(SCNBox(width: 4.5, height: 1.2, length: 7, chamferRadius: 0.5), tagM, at: SCNVector3(bayX + 13.5, bayTop + 0.5, bayZ))
+
+            // 后边框上的指示灯：三个小灯窗和小字
+            let ledM = SCNMaterial()
+            ledM.lightingModel = .physicallyBased
+            ledM.diffuse.contents = Self.ledStripImage(color: engrave)
+            ledM.roughness.contents = 0.6
+            ledM.writesToDepthBuffer = false
+            let ledW: CGFloat = 150
+            let led = add(SCNPlane(width: ledW, height: 6), ledM,
+                          at: SCNVector3(714 - W / 2 - ledW / 2, rimTop + 0.04, -D / 2 - 7.2), euler: SCNVector3(-CGFloat.pi / 2, 0, 0))
+            led.castsShadow = false
 
             // 侧灯：左右下沿两条光带
             for sx in [-1.0, 1.0] as [CGFloat] {
@@ -394,6 +418,24 @@ struct Keyboard3DView: NSViewRepresentable {
             fn.eulerAngles.x = -.pi / 2
             fn.position.y = caseBottom - 0.2
             scene.rootNode.addChildNode(fn)
+        }
+
+        /// 后边框指示灯贴图：Caps Lock、Num Lock、Win 锁三个灯窗（各自在 Del、Ins、拨杆后面）
+        private static func ledStripImage(color: NSColor) -> NSImage {
+            let s: CGFloat = 10, w: CGFloat = 150, h: CGFloat = 6
+            return NSImage(size: CGSize(width: w * s, height: h * s), flipped: true) { r in
+                // 灯窗中心相对贴图左边：贴图右边对齐 x = 714
+                let x0 = 714 - w
+                for (cx, label) in [(577.0 + 14, "Caps Lock"), (614.0 + 14, "Num Lock"), (683.0 - 14, "Win Lock")] as [(CGFloat, String)] {
+                    let px = (cx - x0 - 9) * s
+                    NSColor(white: 0.08, alpha: 0.85).setFill()
+                    NSBezierPath(roundedRect: CGRect(x: px, y: r.midY - 0.8 * s, width: 4 * s, height: 1.6 * s), xRadius: 0.8 * s, yRadius: 0.8 * s).fill()
+                    let attr: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 2.1 * s, weight: .medium), .foregroundColor: color]
+                    let sz = (label as NSString).size(withAttributes: attr)
+                    (label as NSString).draw(at: CGPoint(x: px + 5 * s, y: r.midY - sz.height / 2), withAttributes: attr)
+                }
+                return true
+            }
         }
 
         private static let roundProfile: NSBezierPath = {
@@ -604,19 +646,63 @@ struct Keyboard3DView: NSViewRepresentable {
                 }
                 capMaterials[i].diffuse.contents = cap
                 capMaterials[i].emission.contents = emission
-                let text = k.name == "(space)" && d.sublabel == nil ? "" : k.displayName
-                legendMaterials[i].diffuse.contents = legendImage(text: text, sub: d.sublabel, units: legendSizes[i],
-                                                                  frontAligned: p.sideLegends,
-                                                                  color: legend.withAlphaComponent(d.dimmed ? 0.35 : 1))
+                let col = legend.withAlphaComponent(d.dimmed ? 0.35 : 1)
+                if k.name == "(space)" && d.sublabel == nil {
+                    // Y98 空格键印着 “YOU HAVE SLAIN AN ENEMY”；D98 是光面
+                    legendMaterials[i].diffuse.contents = p.sideLegends ? NSColor.clear
+                        : spaceImage(units: legendSizes[i], color: d.highlight == .none ? p.accentCap : col)
+                } else {
+                    let y98 = !p.sideLegends
+                    legendMaterials[i].diffuse.contents = legendImage(text: k.displayName, sub: d.sublabel, units: legendSizes[i],
+                                                                      frontAligned: p.sideLegends,
+                                                                      alt: y98 ? Self.shiftLegend[k.name] : nil,
+                                                                      lower: y98 ? Self.numpadLegend[k.name] : nil,
+                                                                      color: col)
+                }
             }
             SCNTransaction.commit()
             refreshPressed()
         }
 
         /// 顶面字符贴图。Y98 字符在左上角；D98 是透光键帽，字符在顶面靠前、居中
-        private func legendImage(text: String, sub: String?, units: CGSize, frontAligned: Bool, color: NSColor) -> NSImage {
+        /// Y98 键帽上的上档符号（印在主字符右边）
+        static let shiftLegend: [String: String] = [
+            "`": "~", "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*", "9": "(", "0": ")",
+            "-": "_", "=": "+", "[": "{", "]": "}", "\\": "|", ";": ":", "'": "\"", ",": "<", ".": ">", "/": "?",
+        ]
+        /// Y98 小键盘的副字符（印在左下）
+        static let numpadLegend: [String: String] = [
+            "num_7": "Home", "num_8": "↑", "num_9": "PgUp", "num_4": "←", "num_6": "→",
+            "num_1": "End", "num_2": "↓", "num_3": "PgDn", "num_0": "Ins", "num_.": "Del",
+        ]
+
+        /// Y98 空格键的印字：左边一个小方块，右边两行字
+        private func spaceImage(units: CGSize, color: NSColor) -> NSImage {
             let c = color.usingColorSpace(.sRGB) ?? color
-            let cacheKey = "\(text)|\(sub ?? "")|\(Int(units.width))x\(Int(units.height))|\(frontAligned)|\(c.redComponent),\(c.greenComponent),\(c.blueComponent),\(c.alphaComponent)"
+            let key = "space|\(Int(units.width))|\(c.redComponent),\(c.greenComponent),\(c.blueComponent),\(c.alphaComponent)"
+            if let img = imageCache[key] { return img }
+            let s: CGFloat = 10
+            let img = NSImage(size: CGSize(width: units.width * s, height: units.height * s), flipped: true) { r in
+                let u = r.height
+                let box = CGRect(x: r.width * 0.07, y: u * 0.3, width: u * 0.4, height: u * 0.4)
+                color.withAlphaComponent(color.alphaComponent * 0.55).setFill()
+                NSBezierPath(rect: box).fill()
+                color.setStroke()
+                let frame = NSBezierPath(rect: box.insetBy(dx: -u * 0.04, dy: -u * 0.04)); frame.lineWidth = u * 0.03; frame.stroke()
+                let big: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: u * 0.3, weight: .heavy), .foregroundColor: color, .kern: u * 0.01]
+                let small: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: u * 0.15, weight: .bold), .foregroundColor: color]
+                ("YOU HAVE SLAIN" as NSString).draw(at: CGPoint(x: box.maxX + u * 0.25, y: u * 0.2), withAttributes: big)
+                ("AN ENEMY" as NSString).draw(at: CGPoint(x: box.maxX + u * 0.27, y: u * 0.55), withAttributes: small)
+                return true
+            }
+            imageCache[key] = img
+            return img
+        }
+
+        private func legendImage(text: String, sub: String?, units: CGSize, frontAligned: Bool,
+                                 alt: String? = nil, lower: String? = nil, color: NSColor) -> NSImage {
+            let c = color.usingColorSpace(.sRGB) ?? color
+            let cacheKey = "\(text)|\(sub ?? "")|\(alt ?? "")|\(lower ?? "")|\(Int(units.width))x\(Int(units.height))|\(frontAligned)|\(c.redComponent),\(c.greenComponent),\(c.blueComponent),\(c.alphaComponent)"
             if let img = imageCache[cacheKey] { return img }
             let scale: CGFloat = 10
             let size = CGSize(width: units.width * scale, height: units.height * scale)
@@ -647,7 +733,16 @@ struct Keyboard3DView: NSViewRepresentable {
                     if frontAligned {
                         (text as NSString).draw(at: CGPoint(x: (rect.width - sz.width) / 2, y: u * 0.86 - sz.height), withAttributes: attr)
                     } else {
-                        (text as NSString).draw(at: CGPoint(x: rect.width * 0.12, y: u * 0.1), withAttributes: attr)
+                        let origin = CGPoint(x: rect.width * 0.12, y: u * 0.1)
+                        (text as NSString).draw(at: origin, withAttributes: attr)
+                        if let alt {
+                            let (a2, _) = fit(alt, maxH: u * 0.27, maxW: rect.width * 0.4, weight: .medium, color: color.withAlphaComponent(color.alphaComponent * 0.85))
+                            (alt as NSString).draw(at: CGPoint(x: origin.x + sz.width + u * 0.1, y: origin.y + u * 0.06), withAttributes: a2)
+                        }
+                        if let lower {
+                            let (a3, s3) = fit(lower, maxH: u * 0.19, maxW: rect.width * 0.8, weight: .medium, color: color.withAlphaComponent(color.alphaComponent * 0.8))
+                            (lower as NSString).draw(at: CGPoint(x: rect.width * 0.12, y: u * 0.88 - s3.height), withAttributes: a3)
+                        }
                     }
                 }
                 return true
