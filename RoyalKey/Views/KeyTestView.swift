@@ -13,8 +13,11 @@ struct KeyTestView: View {
     @State private var monitor: Any?
     @State private var listener = HIDKeyListener()
     @State private var access = HIDKeyListener.access
-    /// Fn 本身不发给电脑；按下 Fn+多媒体键时键盘会发多媒体码，借此算 Fn 测过
+    /// Fn 本身不发给电脑；按下 Fn+多媒体键时键盘会发多媒体码，借此算 Fn 测过。
+    /// 打了 FN 通知补丁的固件会直接报告 FN 按下 / 松开
     @State private var fnTested = 0
+    @State private var fnDown = false
+    @State private var fnDirect = false
 
     private var useHID: Bool { access == .granted }
     private func isFn(_ k: KeyboardLayout.Key) -> Bool { k.hid == 0 && k.name == "FN" }
@@ -26,6 +29,7 @@ struct KeyTestView: View {
             PreviewStage {
                 KeyboardDisplay(layout: store.layout) { _, k in
                     if isFn(k), useHID {
+                        if fnDown { return KeyDecoration(highlight: .pressed) }
                         return fnTested > 0
                             ? KeyDecoration(highlight: .tested, sublabel: fnTested > 1 ? "×\(fnTested)" : nil)
                             : KeyDecoration()
@@ -62,7 +66,9 @@ struct KeyTestView: View {
             Text(done == testable.count ? "全部按键都正常响应了 🎉" : "依次按下键盘上的每个键。按过的键会变绿，同一个键按了几次会标在键帽上。")
                 .foregroundStyle(.secondary)
             if useHID {
-                Text("正在直接读取键盘信号，被系统快捷键占用的键（比如 F11 显示桌面）也能测到。FN 键本身不发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过。")
+                Text(fnDirect
+                     ? "正在直接读取键盘信号，被系统快捷键占用的键（比如 F11 显示桌面）也能测到。这把键盘的固件会报告 FN 键，可以直接按。"
+                     : "正在直接读取键盘信号，被系统快捷键占用的键（比如 F11 显示桌面）也能测到。FN 键本身不发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过；刷了带 FN 通知的固件后可以直接按。")
                     .font(.caption).foregroundStyle(.tertiary)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
@@ -84,7 +90,7 @@ struct KeyTestView: View {
             }
             Spacer()
             Button("重新开始") {
-                tested = []; counts = [:]; last = []; fnTested = 0
+                tested = []; counts = [:]; last = []; fnTested = 0; fnDown = false
             }
             .disabled(tested.isEmpty && fnTested == 0)
         }
@@ -162,6 +168,20 @@ struct KeyTestView: View {
             fnTested += 1
             last.insert(("FN + 多媒体 0x\(String(usage, radix: 16, uppercase: true))", .now), at: 0)
             if last.count > 40 { last.removeLast() }
+        }
+        listener.onVendor = { p in
+            guard p.count >= 2, p[0] == HIDKeyListener.fnNotifyCode else { return }
+            fnDirect = true
+            if p[1] != 0 {
+                if !fnDown {
+                    fnDown = true
+                    fnTested += 1
+                    last.insert(("FN", .now), at: 0)
+                    if last.count > 40 { last.removeLast() }
+                }
+            } else {
+                fnDown = false
+            }
         }
         listener.start()
     }

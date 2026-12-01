@@ -19,6 +19,10 @@ final class HIDKeyListener {
     var onKey: ((UInt8, Bool) -> Void)?
     /// 多媒体键（usage page 0x0C）按下：说明按的是 Fn 组合键
     var onConsumer: ((UInt32) -> Void)?
+    /// 键盘的厂商通知（报告 ID 5，3 字节）。打了 FN 通知补丁的固件在 FN 按下 / 松开时发 [0x3B, 1/0, 0]
+    var onVendor: (([UInt8]) -> Void)?
+    /// 打过补丁的固件发出的 FN 状态通知编号
+    static let fnNotifyCode: UInt8 = 0x3B
 
     private var manager: IOHIDManager?
 
@@ -58,6 +62,17 @@ final class HIDKeyListener {
                 }
             }
         }, ctx)
+        IOHIDManagerRegisterInputReportCallback(m, { ctx, _, _, _, reportID, report, length in
+            // 编号报告的缓冲区第一个字节是报告 ID
+            let bytes = Array(UnsafeBufferPointer(start: report, count: length))
+            let payload: [UInt8]
+            if reportID == 5, bytes.count >= 4, bytes[0] == 5 { payload = Array(bytes[1...3]) }
+            else if reportID == 5, bytes.count == 3 { payload = bytes }
+            else { return }
+            hidLog.debug("vendor report \(payload.map { String(format: "%02x", $0) }.joined(separator: " "), privacy: .public)")
+            let me = Unmanaged<HIDKeyListener>.fromOpaque(ctx!).takeUnretainedValue()
+            MainActor.assumeIsolated { me.onVendor?(payload) }
+        }, ctx)
         IOHIDManagerScheduleWithRunLoop(m, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
         IOHIDManagerOpen(m, IOOptionBits(kIOHIDOptionsTypeNone))
         manager = m
@@ -66,6 +81,7 @@ final class HIDKeyListener {
     func stop() {
         guard let m = manager else { return }
         IOHIDManagerRegisterInputValueCallback(m, nil, nil)
+        IOHIDManagerRegisterInputReportCallback(m, nil, nil)
         IOHIDManagerUnscheduleFromRunLoop(m, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
         IOHIDManagerClose(m, IOOptionBits(kIOHIDOptionsTypeNone))
         manager = nil
