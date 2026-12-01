@@ -206,6 +206,8 @@ final class KeyboardStore {
     private func probeModeSource() async -> ModeSourceState? {
         guard let r = try? await io({ try $0.query(ModeSourceState.query()) }) else { firmwarePatch = nil; return nil }
         firmwarePatch = ModeSourceState.patchVersion(r)
+        // 调试用：-debugStockFirmware YES 让驱动把这把键盘当成原厂固件显示（只影响界面，不改键盘）
+        if UserDefaults.standard.bool(forKey: "debugStockFirmware") { firmwarePatch = nil; return nil }
         return ModeSourceState.decode(r)
     }
 

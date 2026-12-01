@@ -68,7 +68,8 @@ struct FirmwareView: View {
         } message: { c in
             Text(c.rescue
                  ? "键盘现在停在刷机模式，会直接写入\(c.fw.title)的改进固件 v\(c.fw.version)，大约 1 分钟。键盘里的设置会变成默认值。期间不要拔线。"
-                 : "大约 1 分钟。键盘会先重启进刷机模式，写完再自己重启。\n刷机会把键盘里的设置恢复成默认值：驱动会先自动备份全部配置（同时存一份文件），刷完自动恢复。\n期间不要拔线、不要拨电源开关。")
+                 : "大约 1 分钟。键盘会先重启进刷机模式，写完再自己重启。\n刷机会把键盘里的设置恢复成默认值：驱动会先自动备份全部配置（同时存一份文件），刷完自动恢复。\n期间不要拔线、不要拨电源开关。"
+                   + (store.firmwarePatch == nil ? "\n\n这把键盘还是原厂固件，里面没有 Esc 救砖入口：这一次请特别注意别断电。刷完以后的改进固件就带救砖入口了。" : ""))
         }
     }
 
@@ -297,7 +298,8 @@ private struct GainsHero: View {
                         Text("改进固件 v\(fw.version)").font(.system(size: 26, weight: .bold, design: .rounded))
                         StatusPill(text: status.text, good: status.good)
                     }
-                    Text("\(fw.title) · 和原厂固件相比").font(.callout).foregroundStyle(.secondary)
+                    Text(installed || action == nil ? "\(fw.title) · 和原厂固件相比" : "\(fw.title) · 这把键盘刷入后能获得")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let action {
