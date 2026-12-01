@@ -41,6 +41,7 @@ enum Page: String, CaseIterable, Identifiable {
     case lighting = "灯光"
     case keys = "改键"
     case keyTest = "按键测试"
+    case performance = "性能"
     case settings = "设置"
     case firmware = "固件"
     var id: Self { self }
@@ -51,6 +52,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .lighting: "sparkles"
         case .keys: "keyboard"
         case .keyTest: "hand.tap"
+        case .performance: "gauge.with.dots.needle.67percent"
         case .settings: "slider.horizontal.3"
         case .firmware: "memorychip"
         }
@@ -62,6 +64,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .lighting: "主灯效和侧灯"
         case .keys: "把任意键改成别的功能"
         case .keyTest: "检查每个键是否正常"
+        case .performance: "扫描率、回报率和按键抖动"
         case .settings: "按键选项、回报率、休眠"
         case .firmware: "查看和修改固件包，不刷机"
         }
@@ -94,6 +97,7 @@ struct ContentView: View {
                         case .lighting: LightingView()
                         case .keys: KeymapView()
                         case .keyTest: KeyTestView()
+                        case .performance: PerformanceView()
                         case .settings: SettingsView()
                         case .firmware: FirmwareView()
                         }

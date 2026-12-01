@@ -17,6 +17,8 @@ final class KeyboardStore {
     private(set) var deviceID: Int?
     /// USB 序列号，用来区分几把同型号的键盘（各自记住配色）
     private(set) var serial: String?
+    /// USB 连接速度（IORegistry 的 USBSpeed：0 低速、1 全速、2 高速、3 超高速）
+    private(set) var usbSpeed: Int?
 
     var profile: UInt8 = 0
     var reportRate = 1000
@@ -67,6 +69,8 @@ final class KeyboardStore {
         }
         device = kd
         serial = IOHIDDeviceGetProperty(dev, kIOHIDSerialNumberKey as CFString) as? String
+        usbSpeed = IORegistryEntrySearchCFProperty(IOHIDDeviceGetService(dev), kIOServicePlane, "USBSpeed" as CFString, kCFAllocatorDefault,
+                                                   IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) as? Int
         Task { await reloadAll() }
     }
 
@@ -198,6 +202,12 @@ final class KeyboardStore {
     private func probeModeSource() async -> ModeSourceState? {
         guard let r = try? await io({ try $0.query(ModeSourceState.query()) }) else { return nil }
         return ModeSourceState.decode(r)
+    }
+
+    /// 读一次扫键计数器（性能监控用）；固件不支持、没连接或正在写入时返回 nil
+    func readScanCount() async -> UInt32? {
+        guard isConnected, !busy, let r = try? await io({ try $0.query(ModeSourceState.query()) }) else { return nil }
+        return ModeSourceState.scanCount(r)
     }
 
     func applyModeSource(_ s: ModeSource) async {

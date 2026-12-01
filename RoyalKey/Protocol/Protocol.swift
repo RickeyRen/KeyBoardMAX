@@ -262,7 +262,15 @@ struct ModeSourceState: Equatable {
     /// 原厂固件不认 0x3A，字节 4 会原样留着哨兵值
     static let sentinel: UInt8 = 0xEE
 
-    static func query() -> [UInt8] { Proto.query(.modeSource, [0, 0, 0, sentinel]) }
+    /// [8..11] 也填哨兵：打了扫键计数补丁的固件会在这里填计数器，原来的固件原样回显
+    static func query() -> [UInt8] { Proto.query(.modeSource, [0, 0, 0, sentinel, 0, 0, 0, sentinel, sentinel, sentinel, sentinel]) }
+
+    /// 扫键计数器（固件每真正扫一次键盘矩阵加 1）；固件不支持时返回 nil
+    static func scanCount(_ r: [UInt8]) -> UInt32? {
+        guard r.count >= 12, r[0] == Proto.Cmd.modeSource.rawValue, r[4] != sentinel,
+              Array(r[8..<12]) != [UInt8](repeating: sentinel, count: 4) else { return nil }
+        return UInt32(r[8]) | UInt32(r[9]) << 8 | UInt32(r[10]) << 16 | UInt32(r[11]) << 24
+    }
     static func set(_ s: ModeSource) -> [UInt8] { Proto.query(.modeSource, [1, s.rawValue, 0, sentinel]) }
 
     /// 不支持时返回 nil
