@@ -9,6 +9,9 @@ enum KeyboardColorway: String, CaseIterable, Identifiable, Sendable {
     /// D98（铝框、透光键帽）和 Y98（磨砂外壳）的外壳细节不同
     var isD98: Bool { self == .d98White || self == .d98Black }
 
+    /// 只有 D98 有左右侧灯；Y98 没有（2026-12-02 用户确认粉色 Y98 没有侧灯），不显示侧灯设置、模型上也不画
+    var hasSideLight: Bool { isD98 }
+
     var title: String {
         switch self {
         case .y98Pink: "Y98 粉色（糖果工厂）"

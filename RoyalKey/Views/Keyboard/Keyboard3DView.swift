@@ -972,10 +972,13 @@ struct KeyboardDisplay: View {
         return l
     }
 
+    /// 没有侧灯的键盘（Y98）不画侧灯
+    private var shownSideLight: LightSetting? { store.colorway.hasSideLight ? sideLight : nil }
+
     var body: some View {
         Group {
             if style == .flat {
-                KeyboardView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: sideLight,
+                KeyboardView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: shownSideLight,
                              decoration: decoration, onTap: onTap)
             } else if use3D {
                 // 用可伸缩的占位视图决定尺寸，再把 SCNView 盖上去：
@@ -983,11 +986,11 @@ struct KeyboardDisplay: View {
                 Color.clear
                     .aspectRatio(2.55, contentMode: .fit)
                     .overlay {
-                        Keyboard3DView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: sideLight,
+                        Keyboard3DView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: shownSideLight,
                                        decoration: decoration, onTap: onTap, resetToken: resetToken)
                     }
             } else {
-                KeyboardView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: sideLight,
+                KeyboardView(layout: layout, colorway: store.colorway, light: previewLight, sideLight: shownSideLight,
                              decoration: decoration, onTap: onTap)
             }
         }

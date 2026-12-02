@@ -61,7 +61,7 @@ enum Page: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .overview: "设备状态和当前配置"
-        case .lighting: "主灯效和侧灯"
+        case .lighting: "背光灯效、颜色和亮度"
         case .keys: "把任意键改成别的功能"
         case .keyTest: "检查每个键是否正常"
         case .performance: "扫描率、回报率和按键抖动"
