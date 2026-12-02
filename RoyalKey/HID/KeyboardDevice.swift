@@ -7,6 +7,7 @@ enum HIDError: LocalizedError {
     case noEcho(UInt8)
     case disconnected
     case wiredOnly
+    case chunkRejected(String)
 
     var errorDescription: String? {
         switch self {
@@ -14,7 +15,8 @@ enum HIDError: LocalizedError {
         case let .readFailed(r): String(format: "读取失败（IOReturn 0x%08X）", r)
         case let .noEcho(c): String(format: "键盘没有回应命令 0x%02X", c)
         case .disconnected: "键盘已断开"
-        case .wiredOnly: "2.4G 下读不全键位表（键盘经接收器每次只回 20 字节），请插上 USB 线、拨到有线再操作"
+        case let .chunkRejected(what): "\(what)失败"
+        case .wiredOnly: "2.4G 下读不全键位表（键盘经接收器每次只回 20 字节）。刷增强固件 4.10.12 后 2.4G 下也能改键；或者插上 USB 线、拨到有线再操作"
         }
     }
 }
@@ -48,15 +50,16 @@ final class KeyboardDevice: @unchecked Sendable {
 
     // MARK: 底层
 
-    /// 经接收器时 0x3A 改发 0xBA：键盘无线收到命令后只给最高位为 1 的命令回应答，增强固件 4.10.11 起把 0xBA 当 0x3A 处理。
-    /// 校验和是前 7 字节之和的补数，命令码加 0x80，校验字节就减 0x80。读回的应答再把 0xBA 换回 0x3A，上层不用管。
-    private static let aliasFrom: UInt8 = 0x3A, aliasTo: UInt8 = 0xBA
+    /// 经接收器时我们自己加的命令（0x3A 三模切换、0x3B / 0x3C 分段读写键位表）改发最高位为 1 的 0xBA / 0xBB / 0xBC：
+    /// 键盘无线收到命令后只给最高位为 1 的命令回应答，增强固件 4.10.11（0xBA）/ 4.10.12（0xBB、0xBC）起把它们当同一条处理。
+    /// 校验和是前 7 字节之和的补数，命令码加 0x80，校验字节就减 0x80。读回的应答再把最高位去掉，上层不用管。
+    private static let aliased: Set<UInt8> = [0x3A, 0x3B, 0x3C]
 
     private func setReport(_ packet0: [UInt8]) throws {
         guard !closed else { throw HIDError.disconnected }
         var packet = packet0
-        if splitReply, packet.count > 7, packet[0] == Self.aliasFrom {
-            packet[0] = Self.aliasTo
+        if splitReply, packet.count > 7, Self.aliased.contains(packet[0]) {
+            packet[0] |= 0x80
             packet[7] = packet[7] &- 0x80
         }
         let r = packet.withUnsafeBufferPointer {
@@ -76,7 +79,7 @@ final class KeyboardDevice: @unchecked Sendable {
         guard r == kIOReturnSuccess else { throw HIDError.readFailed(r) }
         if splitReply {
             var reply = Array(buf[Proto.packetSize..<min(len, size)])
-            if reply.first == Self.aliasTo { reply[0] = Self.aliasFrom }
+            if let c = reply.first, c & 0x80 != 0, Self.aliased.contains(c & 0x7F) { reply[0] = c & 0x7F }
             return reply
         }
         return Array(buf.prefix(len))
@@ -164,10 +167,13 @@ final class KeyboardDevice: @unchecked Sendable {
     /// 读早了会拿到上一条应答。所以每页之前先发一条 GET_REV 当标记，再一直读到“和标记不一样”为止。
     /// 调用前键盘必须已就绪（write/writeMatrix 返回前会等就绪）。
     /// 页数据第 0 字节是按键类型（0/1/3/9/10），不可能是 0x80，所以不会和标记混淆。
-    /// 0x2420 接收器：键盘经无线回的应答只有前 20 字节有效（2026-12-02 黑色 D98 实测：键位表一页只读到前 5 个键）。
-    /// 键位表一页 64 字节，读不全；读不全再整表写回会把键位清掉，所以经它不读也不写键位表。
+    /// 0x2420 接收器：键盘经无线回的应答只有前 20 字节有效（2026-12-02 黑色 D98 实测：键位表一页只读到前 5 个键），
+    /// 原厂整页读写经它都传不全。增强固件 4.10.12 起改用分段命令（chunkedKeymap），更早的固件经它不读也不写键位表。
     func readMatrix(profile: UInt8) throws -> [UInt8] {
-        guard !splitReply else { throw HIDError.wiredOnly }
+        if splitReply || (chunkedKeymap && Self.debugChunked) {
+            guard chunkedKeymap else { throw HIDError.wiredOnly }
+            return try queue.sync { try readMatrixChunkedLocked(profile: profile) }
+        }
         return try queue.sync {
             var out: [UInt8] = []
             for page in 0..<Proto.matrixReadPages {
@@ -192,7 +198,10 @@ final class KeyboardDevice: @unchecked Sendable {
     }
 
     func writeMatrix(profile: UInt8, matrix: [UInt8]) throws {
-        guard !splitReply else { throw HIDError.wiredOnly }
+        if splitReply || (chunkedKeymap && Self.debugChunked) {
+            guard chunkedKeymap else { throw HIDError.wiredOnly }
+            return try queue.sync { try writeMatrixChunkedLocked(profile: profile, matrix: matrix) }
+        }
         try queue.sync {
             for p in Proto.matrixWritePackets(profile: profile, matrix: matrix) {
                 sleepMs(10)          // 原厂每页发送前等 10ms
@@ -200,5 +209,85 @@ final class KeyboardDevice: @unchecked Sendable {
             }
             try waitReadyLocked(minDelay: 500)
         }
+    }
+
+    // MARK: 分段读写键位表（增强固件 4.10.12，经 2.4G 接收器用）
+    //
+    // 0x3B 读：[1]=配置档 [2]=槽位（4 字节一个）→ 应答 [1][2] 回显、[3]=状态、[4..19]=16 字节
+    // 0x3C 写：[1]=0 装入（Flash → 写入缓冲区）/ 1 改（[2]=槽位 [3]=字节数 ≤12，数据在 [8..]）/ 2 提交（[2]=配置档，必须是激活档）
+    //   应答 [3]=状态、[4]=键盘无线收到的命令包长度、[8..19] 回显
+    // 见 tools/patch_keychunk.py。
+
+    /// 键盘是 4.10.12 以上的增强固件：经接收器可以分段读写键位表（KeyboardStore 读到版本后设置）
+    var chunkedKeymap = false
+    /// 调试：-debugChunkedKeymap YES 时有线也走分段读写（不用拨 2.4G 就能在真机上测分段命令）
+    private static let debugChunked = UserDefaults.standard.bool(forKey: "debugChunkedKeymap")
+    /// 每个配置档最后一次读到 / 写进的键位表：写的时候只发变了的段
+    private var matrixCache: [UInt8: [UInt8]] = [:]
+    private static let chunkRead: UInt8 = 0x3B, chunkWrite: UInt8 = 0x3C
+    private static let readBytes = 16, putBytes = 12, matrixBytes = 512
+
+    /// 发一条分段命令，等到命令码和 [1][2] 都对得上的应答（经无线可能读到上一条的应答）
+    private func chunkQueryLocked(_ body: [UInt8]) throws -> [UInt8] {
+        let packet = Proto.packet(body, checksum: .bit7)
+        for _ in 0..<4 {
+            try sendRetrying(packet)
+            sleepMs(8)
+            for _ in 0..<(replyTimeout / 25) {
+                if let r = try? getReport(), r.count >= 20, r[0] == body[0], r[1] == body[1], r[2] == body[2] { return r }
+                sleepMs(25)
+            }
+        }
+        throw HIDError.noEcho(body[0])
+    }
+
+    private func readChunkLocked(profile: UInt8, slot: Int) throws -> [UInt8] {
+        let r = try chunkQueryLocked([Self.chunkRead, profile, UInt8(slot)])
+        guard r[3] == 0 else { throw HIDError.chunkRejected("读键位表") }
+        return Array(r[4 ..< 4 + Self.readBytes])
+    }
+
+    private func readMatrixChunkedLocked(profile: UInt8) throws -> [UInt8] {
+        var out: [UInt8] = []
+        for slot in stride(from: 0, to: Self.matrixBytes / 4, by: Self.readBytes / 4) {
+            out += try readChunkLocked(profile: profile, slot: slot)
+        }
+        matrixCache[profile] = out
+        return out
+    }
+
+    /// 装入 Flash 里的键位表 → 只改变了的段 → 提交（键盘写 Flash 后忙一阵）→ 读回变了的段核对。
+    /// 每段改完都核对回显：经无线收到的命令包要是被截短，回显就和发的不一样，不提交，Flash 不动。
+    private func writeMatrixChunkedLocked(profile: UInt8, matrix: [UInt8]) throws {
+        var new = matrix + [UInt8](repeating: 0, count: max(0, Self.matrixBytes - matrix.count))
+        let old = try matrixCache[profile] ?? readMatrixChunkedLocked(profile: profile)
+        // 原厂整页写只写前 504 字节，最后两个槽位保持键盘里原来的值
+        new.replaceSubrange(504 ..< Self.matrixBytes, with: old[504 ..< Self.matrixBytes])
+        let starts = stride(from: 0, to: Self.matrixBytes, by: Self.putBytes).filter { o in
+            new[o ..< min(o + Self.putBytes, Self.matrixBytes)] != old[o ..< min(o + Self.putBytes, Self.matrixBytes)]
+        }
+        guard !starts.isEmpty else { return }
+        var r = try chunkQueryLocked([Self.chunkWrite, 0, profile])
+        guard r[3] == 0 else { throw HIDError.chunkRejected("装入键位表") }
+        for o in starts {
+            let n = min(Self.putBytes, Self.matrixBytes - o)
+            let data = Array(new[o ..< o + n])
+            r = try chunkQueryLocked([Self.chunkWrite, 1, UInt8(o / 4), UInt8(n), 0, 0, 0, 0] + data)
+            guard r[3] == 0, Array(r[8 ..< 8 + n]) == data else {
+                throw HIDError.chunkRejected("改键位表（键盘收到的数据不完整，命令包长度 \(r[4])）")
+            }
+        }
+        r = try chunkQueryLocked([Self.chunkWrite, 2, profile])
+        guard r[3] == 0 else { throw HIDError.chunkRejected("保存键位表（只能写当前激活的配置档）") }
+        matrixCache[profile] = nil
+        try waitReadyLocked(minDelay: 500)
+        // 读回变了的段核对
+        var back = old
+        for slot in Set(starts.flatMap { o in [o / 16 * 4, (min(o + Self.putBytes, Self.matrixBytes) - 1) / 16 * 4] }).sorted() {
+            back.replaceSubrange(slot * 4 ..< slot * 4 + Self.readBytes, with: try readChunkLocked(profile: profile, slot: slot))
+        }
+        let changed = starts.flatMap { o in o ..< min(o + Self.putBytes, Self.matrixBytes) }
+        guard changed.allSatisfy({ back[$0] == new[$0] }) else { throw HIDError.chunkRejected("核对键位表（读回的和写进去的不一样）") }
+        matrixCache[profile] = new
     }
 }

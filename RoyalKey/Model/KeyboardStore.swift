@@ -205,12 +205,14 @@ final class KeyboardStore {
             if viaReceiver, firmware == 0 || deviceID == 0 { throw HIDError.disconnected }
             let prof = try await io { try $0.query(Proto.query(.getProfile)) }
             profile = min(prof[1], Self.profileCount - 1)
+            // 先认增强固件版本：4.10.12 起经接收器才能分段读写键位表
+            modeSource = await probeModeSource()
+            device?.chunkedKeymap = (firmwarePatch ?? 0) >= Self.chunkedKeymapPatch
             try await loadProfileData()
             let deb = try await io { try $0.query(Proto.query(.getDebounce)) }
             debounce = deb[2]
             let sl = try await io { try $0.query(Proto.query(.getSleep)) }
             sleep = SleepTimes.decode(sl)
-            modeSource = await probeModeSource()
             if viaReceiver {
                 let b = try await io { try $0.query(Proto.query(.getBattery)) }
                 battery = (Int(b[1]), Int(b[2]))
@@ -232,12 +234,15 @@ final class KeyboardStore {
         light = LightSetting.decode(l) ?? light
         let s = try await io { try $0.query(Proto.query(.getSideLight)) }
         sideLight = LightSetting.decode(s) ?? sideLight
-        // 经 2.4G 接收器读不全键位表（KeyboardDevice.readMatrix）：不读，改键页提示插线
-        matrix = viaReceiver ? [] : try await io { try $0.readMatrix(profile: p) }
+        // 经 2.4G 接收器：4.10.12 以前的固件读不全键位表（KeyboardDevice.readMatrix），不读，改键页提示插线
+        matrix = keymapAvailable ? try await io { try $0.readMatrix(profile: p) } : []
     }
 
-    /// 经 2.4G 接收器连着时键位表读不了：不能改键，键盘身份也只能记在本机
-    var keymapAvailable: Bool { !viaReceiver }
+    /// 增强固件从这一版起有分段读写键位表的命令（tools/patch_keychunk.py），经 2.4G 接收器也能改键
+    static let chunkedKeymapPatch = 12
+
+    /// 经 2.4G 接收器连着、固件又早于 4.10.12 时键位表读不了：不能改键，键盘身份也只能记在本机
+    var keymapAvailable: Bool { !viaReceiver || (firmwarePatch ?? 0) >= Self.chunkedKeymapPatch }
 
     // MARK: 写入
 
@@ -384,9 +389,9 @@ final class KeyboardStore {
 
     /// 从当前键位表读出的身份；nil = 还没标记过
     var boardTag: KeyboardColorway? {
-        if viaReceiver { return receiverTag }
         let o = Self.tagSlot * 4
-        guard matrix.count >= o + 4, Array(matrix[o ..< o + 3]) == Self.tagMagic else { return nil }
+        // 经接收器读不了键位表（4.10.12 以前）时用本机按接收器记的
+        guard matrix.count >= o + 4, Array(matrix[o ..< o + 3]) == Self.tagMagic else { return viaReceiver ? receiverTag : nil }
         return Self.tagCodes.first { $0.value == matrix[o + 3] }?.key
     }
 
@@ -510,8 +515,8 @@ final class KeyboardStore {
         return result
     }
 
-    func restore(_ b: KeyboardBackup) async {
-        let current = profile
+    func restore(_ b: KeyboardBackup, activate target: UInt8? = nil) async {
+        let current = target ?? profile
         await run("恢复配置", success: "配置已恢复") {
             for prof in b.profiles where prof.index < Int(Self.profileCount) {
                 let p = UInt8(prof.index)
@@ -525,8 +530,6 @@ final class KeyboardStore {
                 }
                 renameProfile(p, to: prof.name == "配置档 \(p + 1)" ? "" : prof.name)
             }
-            try await io { try $0.write(b.light.encode(side: false)) }
-            try await io { try $0.write(b.sideLight.encode(side: true)) }
             try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, max(b.debounce, 1)], checksum: .bit7)) }
             try await io { try $0.write(b.sleep.encode()) }
             // 键盘忙（刚刷完机在整理配置、或增强固件的扫键中断占着 CPU）时偶尔会丢命令：读回核对键位，不对就重写
@@ -553,6 +556,17 @@ final class KeyboardStore {
                 log.notice("restore: active profile is \(prof[1]), want \(current), retrying")
             }
             profile = current
+            // 灯效跟着激活的配置档存（2026-12-02 黑色 D98：在别的配置档激活时写，刷机后配置档 1 留下了默认的波浪），
+            // 备份里是备份时激活档的灯效，切回那个配置档以后再写
+            // 刚刷完机键盘偶尔丢命令（2026-12-02 刷 4.10.12 后灯效还是默认的波浪）：读回核对，不对就重写
+            for _ in 0..<3 {
+                try await io { try $0.write(b.light.encode(side: false)) }
+                try await io { try $0.write(b.sideLight.encode(side: true)) }
+                let l = try await io { try $0.query(Proto.query(.getLight)) }
+                let s = try await io { try $0.query(Proto.query(.getSideLight)) }
+                if LightSetting.decode(l)?.mode == b.light.mode, LightSetting.decode(s)?.mode == b.sideLight.mode { break }
+                log.notice("restore: light not applied, rewriting")
+            }
         }
         await reloadAll()
     }
@@ -624,6 +638,8 @@ final class KeyboardStore {
 
         var backup: KeyboardBackup?
         var savedSource: ModeSource?
+        // 刷机会把配置页重置成镜像里的默认值（激活配置档变成 2）：恢复完切回刷机前用的配置档
+        let savedProfile = profile
         if !rescue {
             guard !viaReceiver else {
                 flashPhase = .failed("经 2.4G 接收器不能刷机：请插上 USB 线、把键盘拨到有线再刷")
@@ -674,7 +690,7 @@ final class KeyboardStore {
         if let backup {
             flashPhase = .restoring
             lastError = nil
-            await restore(backup)
+            await restore(backup, activate: savedProfile)
             if let savedSource {
                 // 恢复完 reloadAll 刚结束，偶尔会碰上键盘短暂不在线：等就绪、失败再试，最多 3 次
                 for _ in 0..<3 {

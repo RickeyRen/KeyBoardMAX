@@ -22,7 +22,7 @@ struct KeymapView: View {
                     ContentUnavailableView {
                         Label("2.4G 下不能改键", systemImage: "cable.connector.horizontal")
                     } description: {
-                        Text("键盘经 2.4G 接收器每次只回 20 字节，读不全键位表。插上 USB 线、把键盘拨到有线再来改键；改好的键位在 2.4G 下照样生效。")
+                        Text("键盘经 2.4G 接收器每次只回 20 字节，原厂固件读不全键位表。到“固件”页刷增强固件 4.10.12 后 2.4G 下也能改键；或者插上 USB 线、拨到有线再来改。")
                     }
                 } else if let key = selectedKey, let slot = selectedSlot {
                     KeyInspector(key: key, slot: slot) { selectedIndex = nil }
