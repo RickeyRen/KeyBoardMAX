@@ -544,18 +544,21 @@ final class KeyboardStore {
                 let p = UInt8(prof.index)
                 let want = Array(stamped(prof.matrix).prefix(504))
                 for attempt in 0..<3 {
+                    KeyboardDevice.debugNote("restore: verify p\(p)")
                     let got = try await io { try $0.readMatrix(profile: p) }
                     if Array(got.prefix(504)) == want { break }
                     guard attempt < 2 else {
                         throw NSError(domain: "RoyalKey", code: 4, userInfo: [NSLocalizedDescriptionKey: "配置档 \(p + 1) 的键位没写进去"])
                     }
                     log.notice("restore: profile \(p) matrix mismatch, rewriting (attempt \(attempt + 1))")
+                    KeyboardDevice.debugNote("restore: p\(p) matrix mismatch, rewriting")
                     try await activate(p)
                     try await Task.sleep(for: .milliseconds(500))
                     try await io { try $0.writeMatrix(profile: p, matrix: want) }
                 }
             }
             for attempt in 0..<3 {
+                KeyboardDevice.debugNote("restore: activate current \(current) attempt \(attempt)")
                 try await activate(current)
                 try await Task.sleep(for: .milliseconds(300 * (attempt + 1)))
                 let prof = try await io { try $0.query(Proto.query(.getProfile)) }
@@ -567,12 +570,16 @@ final class KeyboardStore {
             // 备份里是备份时激活档的灯效，切回那个配置档以后再写
             // 刚刷完机键盘偶尔丢命令（2026-12-02 刷 4.10.12 后灯效还是默认的波浪）：读回核对，不对就重写
             for _ in 0..<3 {
+                KeyboardDevice.debugNote("restore: light")
                 try await io { try $0.write(b.light.encode(side: false)) }
+                KeyboardDevice.debugNote("restore: side light")
                 try await io { try $0.write(b.sideLight.encode(side: true)) }
+                KeyboardDevice.debugNote("restore: read back light")
                 let l = try await io { try $0.query(Proto.query(.getLight)) }
                 let s = try await io { try $0.query(Proto.query(.getSideLight)) }
                 if LightSetting.decode(l)?.mode == b.light.mode, LightSetting.decode(s)?.mode == b.sideLight.mode { break }
                 log.notice("restore: light not applied, rewriting")
+                KeyboardDevice.debugNote("restore: light not applied, rewriting")
             }
         }
         await reloadAll()
