@@ -153,13 +153,18 @@ final class KeyboardDevice: @unchecked Sendable {
 
     /// 写入命令。发送过程中不读（多页写入时中途去读会让键盘配置通道卡死，2026-11-29 实测），
     /// 发完后等键盘就绪再返回，保证后面的查询读到的是真实数据。
+    ///
+    /// 写完至少静等 settleMs 才开始查就绪：键盘把设置存进 Flash 的那段时间里再收到命令，配置通道会卡死
+    /// （之后每条命令都失败，驱动看到反复断开重连，只能拔插；原厂固件也这样，2026-11-29 就碰到过）。
+    /// 2026-12-02 粉色 Y98 实测：写灯效 / 切配置档后 0.3 秒就开始每 50 ms 查一次，10 轮里会卡死 2–3 次。
     func write(_ packet: [UInt8], postDelay ms: Int = 300) throws {
         try queue.sync {
             sleepMs(10)
             try sendRetrying(packet)
-            try waitReadyLocked(minDelay: ms)
+            try waitReadyLocked(minDelay: max(ms, Self.settleMs))
         }
     }
+    static let settleMs = 1200
 
     /// 读键位表。
     ///
@@ -207,7 +212,10 @@ final class KeyboardDevice: @unchecked Sendable {
                 sleepMs(10)          // 原厂每页发送前等 10ms
                 try sendRetrying(p)
             }
-            try waitReadyLocked(minDelay: 500)
+            // 发完 9 页先静等 2.2 秒再查询：键盘还在一页页处理时插进 GET_REV，配置通道会卡死（之后每条命令都失败、
+            // 驱动看到的是反复断开重连，只能拔插恢复）。2026-12-02 粉色 Y98 4.10.13 实测：写完马上每 50 ms 查一次，
+            // 12 次里第 3 次就卡死；静等 2.2 秒再查 12/12 正常。原来等 0.5 秒就开始查。
+            try waitReadyLocked(minDelay: 2200, timeout: 6000)
         }
     }
 
