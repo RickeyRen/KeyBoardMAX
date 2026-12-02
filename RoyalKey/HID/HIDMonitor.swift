@@ -34,8 +34,11 @@ final class HIDMonitor {
     }
 
     func start() {
+        // 只认 USB：键盘经蓝牙连 Mac 时报的也是 0x25A7:0x2420（键盘接口 1/6，没有 Feature 报告），
+        // 不限传输方式会被当成 2.4G 接收器，一直发命令失败；刷机重启期间碰上它，还会挡住刷完的核对（2026-12-02 黑色 D98）
         let dicts = Self.matches.map { m -> [String: Any] in
             [
+                kIOHIDTransportKey: "USB",
                 kIOHIDVendorIDKey: m.vid,
                 kIOHIDProductIDKey: m.pid,
                 kIOHIDPrimaryUsagePageKey: m.page,

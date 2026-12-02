@@ -522,17 +522,23 @@ final class KeyboardStore {
             for prof in b.profiles where prof.index < Int(Self.profileCount) {
                 let p = UInt8(prof.index)
                 guard let code = Proto.reportRates.first(where: { $0.hz == prof.reportRate })?.code else { continue }
+                KeyboardDevice.debugNote("restore p\(p): activate")
                 try await activate(p)          // 旧款主板只写激活的配置档
+                KeyboardDevice.debugNote("restore p\(p): report rate")
                 try await io { try $0.write(Proto.packet([Proto.Cmd.setReportRate.rawValue, p, code], checksum: .bit7), postDelay: 500) }
+                KeyboardDevice.debugNote("restore p\(p): options")
                 try await io { try $0.write(prof.options.encode(profile: p)) }
                 if prof.matrix.count >= 504 {
                     let m = stamped(prof.matrix)   // 备份可能来自另一把键盘，身份保持这把的
+                    KeyboardDevice.debugNote("restore p\(p): matrix")
                     try await io { try $0.writeMatrix(profile: p, matrix: m) }
                 }
                 renameProfile(p, to: prof.name == "配置档 \(p + 1)" ? "" : prof.name)
             }
+            KeyboardDevice.debugNote("restore: debounce/sleep")
             try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, max(b.debounce, 1)], checksum: .bit7)) }
             try await io { try $0.write(b.sleep.encode()) }
+            KeyboardDevice.debugNote("restore: verify")
             // 键盘忙（刚刷完机在整理配置、或增强固件的扫键中断占着 CPU）时偶尔会丢命令：读回核对键位，不对就重写
             for prof in b.profiles where prof.index < Int(Self.profileCount) && prof.matrix.count >= 504 {
                 let p = UInt8(prof.index)
