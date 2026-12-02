@@ -27,6 +27,12 @@ final class HIDMonitor {
     var onAttach: ((IOHIDDevice) -> Void)?
     var onRemove: ((IOHIDDevice) -> Void)?
 
+    /// 现在已经插着的匹配设备（有线拔掉后，回头找一直插着的接收器）。
+    func currentDevices() -> [IOHIDDevice] {
+        guard let set = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> else { return [] }
+        return Array(set)
+    }
+
     func start() {
         let dicts = Self.matches.map { m -> [String: Any] in
             [

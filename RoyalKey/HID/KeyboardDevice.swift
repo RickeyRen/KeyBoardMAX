@@ -6,6 +6,7 @@ enum HIDError: LocalizedError {
     case readFailed(IOReturn)
     case noEcho(UInt8)
     case disconnected
+    case wiredOnly
 
     var errorDescription: String? {
         switch self {
@@ -13,6 +14,7 @@ enum HIDError: LocalizedError {
         case let .readFailed(r): String(format: "读取失败（IOReturn 0x%08X）", r)
         case let .noEcho(c): String(format: "键盘没有回应命令 0x%02X", c)
         case .disconnected: "键盘已断开"
+        case .wiredOnly: "2.4G 下读不全键位表（键盘经接收器每次只回 20 字节），请插上 USB 线、拨到有线再操作"
         }
     }
 }
@@ -162,8 +164,11 @@ final class KeyboardDevice: @unchecked Sendable {
     /// 读早了会拿到上一条应答。所以每页之前先发一条 GET_REV 当标记，再一直读到“和标记不一样”为止。
     /// 调用前键盘必须已就绪（write/writeMatrix 返回前会等就绪）。
     /// 页数据第 0 字节是按键类型（0/1/3/9/10），不可能是 0x80，所以不会和标记混淆。
+    /// 0x2420 接收器：键盘经无线回的应答只有前 20 字节有效（2026-12-02 黑色 D98 实测：键位表一页只读到前 5 个键）。
+    /// 键位表一页 64 字节，读不全；读不全再整表写回会把键位清掉，所以经它不读也不写键位表。
     func readMatrix(profile: UInt8) throws -> [UInt8] {
-        try queue.sync {
+        guard !splitReply else { throw HIDError.wiredOnly }
+        return try queue.sync {
             var out: [UInt8] = []
             for page in 0..<Proto.matrixReadPages {
                 let marker = try queryLocked(Proto.query(.getRev))
@@ -187,6 +192,7 @@ final class KeyboardDevice: @unchecked Sendable {
     }
 
     func writeMatrix(profile: UInt8, matrix: [UInt8]) throws {
+        guard !splitReply else { throw HIDError.wiredOnly }
         try queue.sync {
             for p in Proto.matrixWritePackets(profile: profile, matrix: matrix) {
                 sleepMs(10)          // 原厂每页发送前等 10ms

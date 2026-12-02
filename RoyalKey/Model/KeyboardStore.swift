@@ -152,6 +152,11 @@ final class KeyboardStore {
         deviceID = nil
         firmwarePatch = nil
         modeSource = nil
+        debugDump("removed")
+        // 有线插着时接收器被跳过了；有线拔掉（拨回 2.4G）后接着用一直插着的接收器
+        if !isFlashing, let r = monitor.currentDevices().first(where: { $0 != dev && HIDMonitor.isReceiver($0) }) {
+            attach(r)
+        }
     }
 
     // MARK: 后台执行
@@ -227,8 +232,12 @@ final class KeyboardStore {
         light = LightSetting.decode(l) ?? light
         let s = try await io { try $0.query(Proto.query(.getSideLight)) }
         sideLight = LightSetting.decode(s) ?? sideLight
-        matrix = try await io { try $0.readMatrix(profile: p) }
+        // 经 2.4G 接收器读不全键位表（KeyboardDevice.readMatrix）：不读，改键页提示插线
+        matrix = viaReceiver ? [] : try await io { try $0.readMatrix(profile: p) }
     }
+
+    /// 经 2.4G 接收器连着时键位表读不了：不能改键，键盘身份也只能记在本机
+    var keymapAvailable: Bool { !viaReceiver }
 
     // MARK: 写入
 
@@ -241,7 +250,7 @@ final class KeyboardStore {
             profile = p
             try await loadProfileData()
             // 以前旧款主板只写进了激活的配置档：切过来发现这个配置档没有身份标记，就补上（现在它是激活的，能写）
-            if let tag, boardTag == nil, !isSoC {
+            if let tag, boardTag == nil, !isSoC, keymapAvailable {
                 let m = stamped(matrix, tag: tag)
                 try await io { try $0.writeMatrix(profile: p, matrix: m) }
                 matrix = try await io { try $0.readMatrix(profile: p) }
@@ -375,9 +384,18 @@ final class KeyboardStore {
 
     /// 从当前键位表读出的身份；nil = 还没标记过
     var boardTag: KeyboardColorway? {
+        if viaReceiver { return receiverTag }
         let o = Self.tagSlot * 4
         guard matrix.count >= o + 4, Array(matrix[o ..< o + 3]) == Self.tagMagic else { return nil }
         return Self.tagCodes.first { $0.value == matrix[o + 3] }?.key
+    }
+
+    /// 经接收器连着时读不到键位表里的标记：按接收器记在本机（一个接收器只配一把键盘）
+    private var receiverKey: String { "colorway-receiver-\(serial ?? "2420")" }
+    private var receiverTagVersion = 0
+    private var receiverTag: KeyboardColorway? {
+        _ = receiverTagVersion
+        return UserDefaults.standard.string(forKey: receiverKey).flatMap(KeyboardColorway.init(rawValue:))
     }
 
     /// 旧款主板有三把（粉色 Y98、白色 D98、黑色 D98），没标记过就得问用户；SoC 主板只有黄色 Y98 一把
@@ -405,6 +423,12 @@ final class KeyboardStore {
     /// 把身份写进键盘的三个配置档
     func identify(as c: KeyboardColorway) async {
         guard isConnected else { return }
+        if !keymapAvailable {
+            UserDefaults.standard.set(c.rawValue, forKey: receiverKey)
+            receiverTagVersion += 1
+            showToast("已记住：\(c.title)（2.4G 下记在这台电脑上）")
+            return
+        }
         pendingTag = c
         defer { pendingTag = nil }
         let current = profile

@@ -12,13 +12,19 @@ struct KeymapView: View {
         VStack(spacing: 18) {
             PreviewStage {
                 KeyboardDisplay(layout: store.layout, style: .flat, decoration: decoration) { i, k in
-                    guard store.layout.slot(for: k) != nil else { return }
+                    guard store.keymapAvailable, store.layout.slot(for: k) != nil else { return }
                     selectedIndex = selectedIndex == i ? nil : i
                 }
             }
 
             Group {
-                if let key = selectedKey, let slot = selectedSlot {
+                if !store.keymapAvailable {
+                    ContentUnavailableView {
+                        Label("2.4G 下不能改键", systemImage: "cable.connector.horizontal")
+                    } description: {
+                        Text("键盘经 2.4G 接收器每次只回 20 字节，读不全键位表。插上 USB 线、把键盘拨到有线再来改键；改好的键位在 2.4G 下照样生效。")
+                    }
+                } else if let key = selectedKey, let slot = selectedSlot {
                     KeyInspector(key: key, slot: slot) { selectedIndex = nil }
                         .id(slot)
                 } else {
