@@ -56,7 +56,9 @@ final class KeyboardStore {
     var lastError: String?
     var toast: String?
 
-    let layout = KeyboardLayout.y98
+    /// 老版和 SoC 版主板的键位表槽位排法不一样（见 KeyboardLayout.y98SoC）
+    var layout: KeyboardLayout { isSoC ? .y98SoC : .y98 }
+    static func layout(deviceID: Int?) -> KeyboardLayout { deviceID == 909 || deviceID == 2487 ? .y98SoC : .y98 }
     static let profileCount: UInt8 = 3
     /// 634 = Y98 老版（yc400）；2486 = D98 老版（原厂驱动里接收器那条配置用的编号）；909 = Y98 SoC 版、2487 = D98 SoC 版（yc500，同一块板子）
     static let knownDeviceIDs: Set<Int> = [634, 2486, 909, 2487]
@@ -537,6 +539,9 @@ final class KeyboardStore {
 
     func restore(_ b: KeyboardBackup, activate target: UInt8? = nil) async {
         let current = target ?? profile
+        // 备份来自另一种主板（老版 ↔ SoC 版）时，键位表按键名换到这把的槽位排法
+        let source = Self.layout(deviceID: b.deviceID), here = layout
+        let fitted: ([UInt8]) -> [UInt8] = { source.defaultMatrix == here.defaultMatrix ? $0 : source.convert($0, to: here) }
         restoring = true
         defer { restoring = false }
         await run("恢复配置", success: "配置已恢复") {
@@ -548,7 +553,7 @@ final class KeyboardStore {
                     try await io { try $0.write(Proto.packet([Proto.Cmd.setReportRate.rawValue, p, code], checksum: .bit7), postDelay: 500) }
                     try await io { try $0.write(prof.options.encode(profile: p)) }
                     if prof.matrix.count >= 504 {
-                        let m = stamped(prof.matrix)   // 备份可能来自另一把键盘，身份保持这把的
+                        let m = stamped(fitted(prof.matrix))   // 备份可能来自另一把键盘，身份保持这把的
                         try await io { try $0.writeMatrix(profile: p, matrix: m) }
                     }
                 }
@@ -561,7 +566,7 @@ final class KeyboardStore {
             // 键盘忙（刚刷完机在整理配置、或增强固件的扫键中断占着 CPU）时偶尔会丢命令：读回核对键位，不对就重写
             for prof in b.profiles where prof.index < Int(Self.profileCount) && prof.matrix.count >= 504 {
                 let p = UInt8(prof.index)
-                let want = Array(stamped(prof.matrix).prefix(504))
+                let want = Array(stamped(fitted(prof.matrix)).prefix(504))
                 try await restoreStep("verify p\(p)") {
                     if Array(try await io { try $0.readMatrix(profile: p) }.prefix(504)) == want { return }
                     log.notice("restore: profile \(p) matrix mismatch, rewriting")
