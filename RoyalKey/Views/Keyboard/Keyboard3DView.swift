@@ -91,7 +91,9 @@ struct Keyboard3DView: NSViewRepresentable {
         private var clicked: Set<Int> = []
         private var monitor: Any?
         private var timer: Timer?
-        private var imageCache: [String: NSImage] = [:]
+        /// 键帽字符贴图缓存。存 CGImage（按 1 倍像素画好的位图）：给 SceneKit 的若是 NSImage，每次赋值它都会再按屏幕倍率光栅化一张
+        /// 新位图（Retina 下每张约 1 MB），2026-12-02 实测光是键帽字符就占了 100 多 MB、GPU 里还有一份
+        private var imageCache: [String: CGImage] = [:]
         private var yaw: CGFloat = 0, pitch: CGFloat = 42
 
         struct DecoKey: Equatable {
@@ -729,7 +731,19 @@ struct Keyboard3DView: NSViewRepresentable {
         ]
 
         /// Y98 空格键的印字：左边一个小方块，右边两行字
-        private func spaceImage(units: CGSize, color: NSColor) -> NSImage {
+        /// 按给定像素尺寸把 NSImage 画成位图（不跟屏幕倍率走）
+        private static func rasterize(_ img: NSImage) -> CGImage {
+            let w = Int(img.size.width.rounded(.up)), h = Int(img.size.height.rounded(.up))
+            let ctx = CGContext(data: nil, width: max(w, 1), height: max(h, 1), bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+            img.draw(in: CGRect(x: 0, y: 0, width: w, height: h))
+            NSGraphicsContext.restoreGraphicsState()
+            return ctx.makeImage()!
+        }
+
+        private func spaceImage(units: CGSize, color: NSColor) -> CGImage {
             let c = color.usingColorSpace(.sRGB) ?? color
             let key = "space|\(Int(units.width))|\(c.redComponent),\(c.greenComponent),\(c.blueComponent),\(c.alphaComponent)"
             if let img = imageCache[key] { return img }
@@ -747,12 +761,13 @@ struct Keyboard3DView: NSViewRepresentable {
                 ("AN ENEMY" as NSString).draw(at: CGPoint(x: box.maxX + u * 0.27, y: u * 0.55), withAttributes: small)
                 return true
             }
-            imageCache[key] = img
-            return img
+            let cg = Self.rasterize(img)
+            imageCache[key] = cg
+            return cg
         }
 
         private func legendImage(text: String, sub: String?, units: CGSize, frontAligned: Bool,
-                                 alt: String? = nil, lower: String? = nil, color: NSColor) -> NSImage {
+                                 alt: String? = nil, lower: String? = nil, color: NSColor) -> CGImage {
             let c = color.usingColorSpace(.sRGB) ?? color
             let cacheKey = "\(text)|\(sub ?? "")|\(alt ?? "")|\(lower ?? "")|\(Int(units.width))x\(Int(units.height))|\(frontAligned)|\(c.redComponent),\(c.greenComponent),\(c.blueComponent),\(c.alphaComponent)"
             if let img = imageCache[cacheKey] { return img }
@@ -799,8 +814,9 @@ struct Keyboard3DView: NSViewRepresentable {
                 }
                 return true
             }
-            imageCache[cacheKey] = img
-            return img
+            let cg = Self.rasterize(img)
+            imageCache[cacheKey] = cg
+            return cg
         }
 
         /// 按下 = 真实按键、页面标记为按下、或者刚用鼠标点了它
