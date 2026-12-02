@@ -220,6 +220,11 @@ final class KeyboardDevice: @unchecked Sendable {
 
     /// 键盘是 4.10.12 以上的增强固件：经接收器可以分段读写键位表（KeyboardStore 读到版本后设置）
     var chunkedKeymap = false
+    /// 调试：-debugStatusFile 时把设备层的异常也记进去
+    static func debugNote(_ msg: String) {
+        guard let path = UserDefaults.standard.string(forKey: "debugStatusFile"), let h = FileHandle(forWritingAtPath: path) else { return }
+        h.seekToEndOfFile(); h.write(Data("\(Date()) device \(msg)\n".utf8)); try? h.close()
+    }
     /// 调试：-debugChunkedKeymap YES 时有线也走分段读写（不用拨 2.4G 就能在真机上测分段命令）
     private static let debugChunked = UserDefaults.standard.bool(forKey: "debugChunkedKeymap")
     /// 每个配置档最后一次读到 / 写进的键位表：写的时候只发变了的段
@@ -234,7 +239,19 @@ final class KeyboardDevice: @unchecked Sendable {
             try sendRetrying(packet)
             sleepMs(8)
             for _ in 0..<(replyTimeout / 25) {
-                if let r = try? getReport(), r.count >= 20, r[0] == body[0], r[1] == body[1], r[2] == body[2] { return r }
+                if var r = try? getReport(), r.count >= 20, r[0] == body[0], r[1] == body[1], r[2] == body[2] {
+                    // 接收器把无线包拷进缓冲区时头先到、尾巴还是上一包的（2026-12-02 实测约 1% 的应答这样，
+                    // 读错过槽位 102–103 / 58–59 / 27，显示成禁用、身份标记丢失）：
+                    // 隔一会儿再读，前 20 字节两次一样才算数
+                    for _ in 0..<6 {
+                        sleepMs(30)
+                        guard let again = try? getReport(), again.count >= 20 else { continue }
+                        if again.prefix(20) == r.prefix(20) { return r }
+                        Self.debugNote("reply changed: \(r.prefix(20).map { String(format: "%02x", $0) }.joined()) -> \(again.prefix(20).map { String(format: "%02x", $0) }.joined())")
+                        r = again
+                    }
+                    break
+                }
                 sleepMs(25)
             }
         }
@@ -260,13 +277,30 @@ final class KeyboardDevice: @unchecked Sendable {
     /// 每段改完都核对回显：经无线收到的命令包要是被截短，回显就和发的不一样，不提交，Flash 不动。
     private func writeMatrixChunkedLocked(profile: UInt8, matrix: [UInt8]) throws {
         var new = matrix + [UInt8](repeating: 0, count: max(0, Self.matrixBytes - matrix.count))
-        let old = try matrixCache[profile] ?? readMatrixChunkedLocked(profile: profile)
+        var old = try matrixCache[profile] ?? readMatrixChunkedLocked(profile: profile)
         // 原厂整页写只写前 504 字节，最后两个槽位保持键盘里原来的值
         new.replaceSubrange(504 ..< Self.matrixBytes, with: old[504 ..< Self.matrixBytes])
-        let starts = stride(from: 0, to: Self.matrixBytes, by: Self.putBytes).filter { o in
-            new[o ..< min(o + Self.putBytes, Self.matrixBytes)] != old[o ..< min(o + Self.putBytes, Self.matrixBytes)]
+        func changedStarts() -> [Int] {
+            stride(from: 0, to: Self.matrixBytes, by: Self.putBytes).filter { o in
+                new[o ..< min(o + Self.putBytes, Self.matrixBytes)] != old[o ..< min(o + Self.putBytes, Self.matrixBytes)]
+            }
         }
+        func readSlots(_ starts: [Int]) -> [Int] {
+            Set(starts.flatMap { o in [o / 16 * 4, (min(o + Self.putBytes, Self.matrixBytes) - 1) / 16 * 4] }).sorted()
+        }
+        var starts = changedStarts()
         guard !starts.isEmpty else { return }
+        // 保险：要改的段先现读一遍：用户没动的字节以键盘里的实际内容为准，免得把读错的字节一起写进去。
+        for slot in readSlots(starts) {
+            let fresh = try readChunkLocked(profile: profile, slot: slot)
+            for (i, b) in fresh.enumerated() where slot * 4 + i < 504 {
+                let k = slot * 4 + i
+                if new[k] == old[k] { new[k] = b }
+                old[k] = b
+            }
+        }
+        starts = changedStarts()
+        guard !starts.isEmpty else { matrixCache[profile] = old; return }
         var r = try chunkQueryLocked([Self.chunkWrite, 0, profile])
         guard r[3] == 0 else { throw HIDError.chunkRejected("装入键位表") }
         for o in starts {
@@ -283,7 +317,7 @@ final class KeyboardDevice: @unchecked Sendable {
         try waitReadyLocked(minDelay: 500)
         // 读回变了的段核对
         var back = old
-        for slot in Set(starts.flatMap { o in [o / 16 * 4, (min(o + Self.putBytes, Self.matrixBytes) - 1) / 16 * 4] }).sorted() {
+        for slot in readSlots(starts) {
             back.replaceSubrange(slot * 4 ..< slot * 4 + Self.readBytes, with: try readChunkLocked(profile: profile, slot: slot))
         }
         let changed = starts.flatMap { o in o ..< min(o + Self.putBytes, Self.matrixBytes) }

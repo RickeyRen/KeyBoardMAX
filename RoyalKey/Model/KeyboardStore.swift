@@ -236,6 +236,7 @@ final class KeyboardStore {
         sideLight = LightSetting.decode(s) ?? sideLight
         // 经 2.4G 接收器：4.10.12 以前的固件读不全键位表（KeyboardDevice.readMatrix），不读，改键页提示插线
         matrix = keymapAvailable ? try await io { try $0.readMatrix(profile: p) } : []
+        if UserDefaults.standard.bool(forKey: "debugDumpMatrix") { debugDump("matrix p\(p): " + matrix.map { String(format: "%02x", $0) }.joined()) }
     }
 
     /// 增强固件从这一版起有分段读写键位表的命令（tools/patch_keychunk.py），经 2.4G 接收器也能改键
