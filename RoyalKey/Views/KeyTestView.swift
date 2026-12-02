@@ -18,28 +18,70 @@ struct KeyTestView: View {
     @State private var fnTested = 0
     @State private var fnDown = false
     @State private var fnDirect = false
+    /// 全部按键测过时的庆祝动画：光波扫过键盘 + 彩纸
+    @State private var celebrateStart: Date?
+    @State private var celebrations = 0
 
     private var useHID: Bool { access == .granted }
     private func isFn(_ k: KeyboardLayout.Key) -> Bool { k.hid == 0 && k.name == "FN" }
     private var testable: [KeyboardLayout.Key] { store.layout.keys.filter { $0.hid != 0 || (useHID && isFn($0)) } }
     private func isTested(_ k: KeyboardLayout.Key) -> Bool { isFn(k) ? fnTested > 0 : tested.contains(k.hid) }
+    private var allDone: Bool { !testable.isEmpty && testable.allSatisfy(isTested) }
+
+    /// 庆祝动画时长：0–1.1 s 光波从左扫到右（键帽依次沉下去再弹起），1.25–1.45 s 全部键一起按一下
+    /// 调试：-debugCelebrateSlow 4 把庆祝动画放慢 4 倍（截图核对用）
+    private static let slow = max(1, UserDefaults.standard.double(forKey: "debugCelebrateSlow"))
+    private static let waveTime = 1.1 * slow, thunkStart = 1.25 * slow, thunkEnd = 1.45 * slow, celebrateTime = 2.6 * slow
+
+    /// 庆祝动画里这个键此刻是否发光下沉
+    private func celebrating(_ k: KeyboardLayout.Key, at now: Date) -> Bool {
+        guard let start = celebrateStart else { return false }
+        let t = now.timeIntervalSince(start)
+        if t >= Self.thunkStart && t < Self.thunkEnd { return true }
+        guard t < Self.waveTime else { return false }
+        let band = 0.14
+        let front = t / Self.waveTime * (1 + band)
+        let pos = (k.x + k.w / 2) / store.layout.width
+        return pos <= front && pos > front - band
+    }
+
+    private func decoration(_ k: KeyboardLayout.Key, at now: Date) -> KeyDecoration {
+        if celebrating(k, at: now), k.hid != 0 || isFn(k) { return KeyDecoration(highlight: .celebrate) }
+        if isFn(k), useHID {
+            if fnDown { return KeyDecoration(highlight: .pressed) }
+            return fnTested > 0
+                ? KeyDecoration(highlight: .tested, sublabel: fnTested > 1 ? "×\(fnTested)" : nil)
+                : KeyDecoration()
+        }
+        if pressed.contains(k.hid) { return KeyDecoration(highlight: .pressed) }
+        if tested.contains(k.hid) {
+            let n = counts[k.hid] ?? 0
+            return KeyDecoration(highlight: .tested, sublabel: n > 1 ? "×\(n)" : nil)
+        }
+        return KeyDecoration(dimmed: k.hid == 0)
+    }
+
+    private func celebrate() {
+        let start = Date.now
+        celebrateStart = start
+        celebrations += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.celebrateTime) {
+            if celebrateStart == start { celebrateStart = nil }
+        }
+    }
 
     var body: some View {
         VStack(spacing: 18) {
             PreviewStage {
-                KeyboardDisplay(layout: store.layout, style: .flat) { _, k in
-                    if isFn(k), useHID {
-                        if fnDown { return KeyDecoration(highlight: .pressed) }
-                        return fnTested > 0
-                            ? KeyDecoration(highlight: .tested, sublabel: fnTested > 1 ? "×\(fnTested)" : nil)
-                            : KeyDecoration()
-                    }
-                    if pressed.contains(k.hid) { return KeyDecoration(highlight: .pressed) }
-                    if tested.contains(k.hid) {
-                        let n = counts[k.hid] ?? 0
-                        return KeyDecoration(highlight: .tested, sublabel: n > 1 ? "×\(n)" : nil)
-                    }
-                    return KeyDecoration(dimmed: k.hid == 0)
+                // 庆祝动画期间逐帧刷新键帽状态（光波、整体按下），平时不刷
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: celebrateStart == nil)) { tl in
+                    KeyboardDisplay(layout: store.layout) { _, k in decoration(k, at: tl.date) }
+                }
+            }
+            .overlay {
+                if let start = celebrateStart {
+                    ConfettiView(start: start, duration: Self.celebrateTime)
+                        .allowsHitTesting(false)
                 }
             }
 
@@ -61,13 +103,24 @@ struct KeyTestView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !useHID { refreshAccess() }
         }
+        .onChange(of: allDone) { _, done in
+            if done { celebrate() }
+        }
+        .task(id: tested.isEmpty && fnTested == 0) {
+            // 调试：-debugKeyTestCelebrate YES 页面打开或点“重新开始”后 3 秒把所有键标成测过，触发庆祝动画（截图核对用）
+            guard UserDefaults.standard.bool(forKey: "debugKeyTestCelebrate"), tested.isEmpty, fnTested == 0 else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            for k in testable where k.hid != 0 { tested.insert(k.hid); counts[k.hid] = 1 }
+            fnTested = max(fnTested, 1)
+        }
     }
 
     private var progressCard: some View {
         let done = testable.filter(isTested).count
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 22) {
-                ProgressRing(done: done, total: testable.count)
+                ProgressRing(done: done, total: testable.count, celebrations: celebrations)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(done == testable.count ? "全部按键都正常" : done == 0 ? "按一遍每个键" : "还剩 \(testable.count - done) 个键")
                         .font(.title2.weight(.bold))
@@ -101,7 +154,7 @@ struct KeyTestView: View {
             }
             Spacer()
             Button("重新开始") {
-                tested = []; counts = [:]; last = []; fnTested = 0; fnDown = false
+                tested = []; counts = [:]; last = []; fnTested = 0; fnDown = false; celebrateStart = nil
             }
             .disabled(tested.isEmpty && fnTested == 0)
         }
@@ -258,6 +311,7 @@ enum MacKeyCodes {
 private struct ProgressRing: View {
     let done: Int
     let total: Int
+    var celebrations = 0
     private var f: Double { total == 0 ? 0 : Double(done) / Double(total) }
     var body: some View {
         ZStack {
@@ -268,12 +322,73 @@ private struct ProgressRing: View {
                         style: StrokeStyle(lineWidth: 11, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.spring(response: 0.5, dampingFraction: 0.8), value: f)
-            VStack(spacing: 0) {
-                Text("\(done)").font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
-                    .contentTransition(.numericText())
-                Text("/ \(total)").font(.caption.weight(.medium)).foregroundStyle(.secondary).monospacedDigit()
+            if total > 0 && done == total {
+                // 全部通过：中间换成对勾，每次庆祝弹一下
+                Image(systemName: "checkmark")
+                    .font(.system(size: 34, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.green)
+                    .symbolEffect(.bounce, value: celebrations)
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+            } else {
+                VStack(spacing: 0) {
+                    Text("\(done)").font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text("/ \(total)").font(.caption.weight(.medium)).foregroundStyle(.secondary).monospacedDigit()
+                }
+                .transition(.opacity)
             }
         }
+        .animation(.spring(response: 0.45, dampingFraction: 0.6), value: done == total)
         .frame(width: 92, height: 92)
+    }
+}
+
+/// 庆祝用的彩纸：从键盘上方喷出，带重力、旋转，最后淡出
+private struct ConfettiView: View {
+    let start: Date
+    let duration: Double
+
+    private struct Piece {
+        let x0: Double, vx: Double, vy: Double, spin: Double, phase: Double, size: CGSize, color: Color, delay: Double
+    }
+
+    private let pieces: [Piece] = {
+        var g = SystemRandomNumberGenerator()
+        let colors: [Color] = [.green, Color(red: 0.55, green: 0.95, blue: 0.4), .yellow, .orange, .pink, .cyan, .white]
+        return (0..<90).map { _ in
+            Piece(x0: Double.random(in: 0.05...0.95, using: &g),
+                  vx: Double.random(in: -0.18...0.18, using: &g),
+                  vy: Double.random(in: -1.25 ... -0.55, using: &g),
+                  spin: Double.random(in: -9...9, using: &g),
+                  phase: Double.random(in: 0...6.28, using: &g),
+                  size: CGSize(width: Double.random(in: 5...9, using: &g), height: Double.random(in: 9...15, using: &g)),
+                  color: colors.randomElement(using: &g)!,
+                  delay: Double.random(in: 0...0.35, using: &g))
+        }
+    }()
+
+    var body: some View {
+        TimelineView(.animation) { tl in
+            Canvas { ctx, size in
+                let t = tl.date.timeIntervalSince(start)
+                for p in pieces {
+                    let lt = t - p.delay
+                    guard lt > 0 else { continue }
+                    // 以高度为单位：从底部附近往上喷，重力往下拉
+                    let x = (p.x0 + p.vx * lt) * size.width
+                    let y = size.height * (0.85 + p.vy * lt + 0.95 * lt * lt)
+                    guard y < size.height + 20 else { continue }
+                    let fade = max(0, min(1, (duration - t) / 0.6))
+                    var c = ctx
+                    c.opacity = fade
+                    c.translateBy(x: x, y: y)
+                    c.rotate(by: .radians(p.phase + p.spin * lt))
+                    // 翻转：宽度随时间缩放，像纸片在空中翻
+                    let flip = abs(cos(p.phase + lt * 7))
+                    let r = CGRect(x: -p.size.width * flip / 2, y: -p.size.height / 2, width: p.size.width * flip, height: p.size.height)
+                    c.fill(Path(roundedRect: r, cornerRadius: 1.5), with: .color(p.color))
+                }
+            }
+        }
     }
 }

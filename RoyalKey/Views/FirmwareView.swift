@@ -88,7 +88,7 @@ struct FirmwareView: View {
 
     private func patchStatus(_ fw: ImprovedFirmware) -> (text: String, good: Bool?) {
         switch store.firmwarePatch {
-        case nil: return ("当前是原厂 \(fw.baseVersion)", false)
+        case nil: return ("当前是原厂 \(store.firmwareVersionText ?? fw.baseVersion)", false)   // 粉色 Y98 原厂是 4.07，不一定是增强固件的底子 4.10
         case 0: return ("当前是早期增强版", false)
         case let v?:
             if v == fw.version { return ("已启用", true) }

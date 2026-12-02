@@ -687,7 +687,13 @@ struct Keyboard3DView: NSViewRepresentable {
                     cap = accentColor
                     legend = .white
                 case .tested:
-                    cap = baseCap.blended(withFraction: 0.6, of: NSColor(srgbRed: 0.16, green: 0.6, blue: 0.33, alpha: 1)) ?? baseCap
+                    // 绿色占大头：粉色 Y98 的红键帽按 6:4 混出来是褐色，看着像出了问题（2026-12-02 截图）
+                    cap = baseCap.blended(withFraction: 0.82, of: NSColor(srgbRed: 0.16, green: 0.6, blue: 0.33, alpha: 1)) ?? baseCap
+                    legend = .white
+                case .celebrate:
+                    // 按键测试全部通过的庆祝光波：键帽发亮绿光
+                    cap = NSColor(srgbRed: 0.3, green: 0.95, blue: 0.55, alpha: 1)
+                    emission = NSColor(srgbRed: 0.12, green: 0.6, blue: 0.3, alpha: 1)
                     legend = .white
                 }
                 capMaterials[i].diffuse.contents = cap
@@ -800,7 +806,7 @@ struct Keyboard3DView: NSViewRepresentable {
         /// 按下 = 真实按键、页面标记为按下、或者刚用鼠标点了它
         private func refreshPressed() {
             for (i, k) in layout.keys.enumerated() {
-                let want = decos[i]?.highlight == .pressed || (k.hid != 0 && physical.contains(k.hid)) || clicked.contains(i)
+                let want = decos[i]?.highlight == .pressed || decos[i]?.highlight == .celebrate || (k.hid != 0 && physical.contains(k.hid)) || clicked.contains(i)
                 guard want != down[i] else { continue }
                 down[i] = want
                 SCNTransaction.begin()
@@ -935,7 +941,7 @@ struct KeyboardDisplay: View {
     @AppStorage("keyboard3D") private var use3D = true
     @State private var resetToken = 0
 
-    /// hero：概览、灯光这类展示用，按设置显示 3D；flat：改键、按键测试，始终用正上方平视的键位图，字看得清、好点
+    /// hero：概览、灯光、按键测试，按设置显示 3D；flat：改键，始终用正上方平视的键位图，字看得清、好点
     enum Style { case hero, flat }
 
     let layout: KeyboardLayout

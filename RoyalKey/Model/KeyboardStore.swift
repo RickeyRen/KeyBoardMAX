@@ -154,7 +154,7 @@ final class KeyboardStore {
         modeSource = nil
         debugDump("removed")
         // 有线插着时接收器被跳过了；有线拔掉（拨回 2.4G）后接着用一直插着的接收器
-        if !isFlashing, let r = monitor.currentDevices().first(where: { $0 != dev && HIDMonitor.isReceiver($0) }) {
+        if !isFlashing, !restoring, let r = monitor.currentDevices().first(where: { $0 != dev && HIDMonitor.isReceiver($0) }) {
             attach(r)
         }
     }
@@ -516,71 +516,85 @@ final class KeyboardStore {
         return result
     }
 
+    /// 正在恢复备份：这期间有线断开时不改用接收器，等有线回来接着恢复
+    @ObservationIgnored private var restoring = false
+
+    /// 恢复里的一步：失败了就等键盘重新连上再重试这一步（每一步都可以重复执行）。
+    /// 2026-12-02 三把旧款主板刷 4.10.13 后恢复配置时，连续写入中途 USB 都断开重连过几次（键盘没重启，扫键计数一直在涨），
+    /// 原来一断就整个放弃，灯效等后面的设置没恢复
+    private func restoreStep(_ name: String, _ body: () async throws -> Void) async throws {
+        for attempt in 0..<4 {
+            KeyboardDevice.debugNote("restore: \(name)")
+            do { try await body(); return } catch {
+                KeyboardDevice.debugNote("restore: \(name) failed (\(error.localizedDescription)), attempt \(attempt + 1)")
+                guard attempt < 3 else { throw error }
+                try await Task.sleep(for: .seconds(1.5))
+                _ = await waitUntil(seconds: 25) { [self] in device != nil && status == .ready }
+                try await Task.sleep(for: .milliseconds(500))
+            }
+        }
+    }
+
     func restore(_ b: KeyboardBackup, activate target: UInt8? = nil) async {
         let current = target ?? profile
+        restoring = true
+        defer { restoring = false }
         await run("恢复配置", success: "配置已恢复") {
             for prof in b.profiles where prof.index < Int(Self.profileCount) {
                 let p = UInt8(prof.index)
                 guard let code = Proto.reportRates.first(where: { $0.hz == prof.reportRate })?.code else { continue }
-                KeyboardDevice.debugNote("restore p\(p): activate")
-                try await activate(p)          // 旧款主板只写激活的配置档
-                KeyboardDevice.debugNote("restore p\(p): report rate")
-                try await io { try $0.write(Proto.packet([Proto.Cmd.setReportRate.rawValue, p, code], checksum: .bit7), postDelay: 500) }
-                KeyboardDevice.debugNote("restore p\(p): options")
-                try await io { try $0.write(prof.options.encode(profile: p)) }
-                if prof.matrix.count >= 504 {
-                    let m = stamped(prof.matrix)   // 备份可能来自另一把键盘，身份保持这把的
-                    KeyboardDevice.debugNote("restore p\(p): matrix")
-                    try await io { try $0.writeMatrix(profile: p, matrix: m) }
+                try await restoreStep("profile \(p)") {
+                    try await activate(p)          // 旧款主板只写激活的配置档
+                    try await io { try $0.write(Proto.packet([Proto.Cmd.setReportRate.rawValue, p, code], checksum: .bit7), postDelay: 500) }
+                    try await io { try $0.write(prof.options.encode(profile: p)) }
+                    if prof.matrix.count >= 504 {
+                        let m = stamped(prof.matrix)   // 备份可能来自另一把键盘，身份保持这把的
+                        try await io { try $0.writeMatrix(profile: p, matrix: m) }
+                    }
                 }
                 renameProfile(p, to: prof.name == "配置档 \(p + 1)" ? "" : prof.name)
             }
-            KeyboardDevice.debugNote("restore: debounce/sleep")
-            try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, max(b.debounce, 1)], checksum: .bit7)) }
-            try await io { try $0.write(b.sleep.encode()) }
-            KeyboardDevice.debugNote("restore: verify")
+            try await restoreStep("debounce/sleep") {
+                try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, max(b.debounce, 1)], checksum: .bit7)) }
+                try await io { try $0.write(b.sleep.encode()) }
+            }
             // 键盘忙（刚刷完机在整理配置、或增强固件的扫键中断占着 CPU）时偶尔会丢命令：读回核对键位，不对就重写
             for prof in b.profiles where prof.index < Int(Self.profileCount) && prof.matrix.count >= 504 {
                 let p = UInt8(prof.index)
                 let want = Array(stamped(prof.matrix).prefix(504))
-                for attempt in 0..<3 {
-                    KeyboardDevice.debugNote("restore: verify p\(p)")
-                    let got = try await io { try $0.readMatrix(profile: p) }
-                    if Array(got.prefix(504)) == want { break }
-                    guard attempt < 2 else {
-                        throw NSError(domain: "RoyalKey", code: 4, userInfo: [NSLocalizedDescriptionKey: "配置档 \(p + 1) 的键位没写进去"])
-                    }
-                    log.notice("restore: profile \(p) matrix mismatch, rewriting (attempt \(attempt + 1))")
+                try await restoreStep("verify p\(p)") {
+                    if Array(try await io { try $0.readMatrix(profile: p) }.prefix(504)) == want { return }
+                    log.notice("restore: profile \(p) matrix mismatch, rewriting")
                     KeyboardDevice.debugNote("restore: p\(p) matrix mismatch, rewriting")
                     try await activate(p)
                     try await Task.sleep(for: .milliseconds(500))
                     try await io { try $0.writeMatrix(profile: p, matrix: want) }
+                    guard Array(try await io { try $0.readMatrix(profile: p) }.prefix(504)) == want else {
+                        throw NSError(domain: "RoyalKey", code: 4, userInfo: [NSLocalizedDescriptionKey: "配置档 \(p + 1) 的键位没写进去"])
+                    }
                 }
             }
-            for attempt in 0..<3 {
-                KeyboardDevice.debugNote("restore: activate current \(current) attempt \(attempt)")
+            try await restoreStep("activate \(current)") {
                 try await activate(current)
-                try await Task.sleep(for: .milliseconds(300 * (attempt + 1)))
+                try await Task.sleep(for: .milliseconds(500))
                 let prof = try await io { try $0.query(Proto.query(.getProfile)) }
-                if prof[1] == current { break }
-                log.notice("restore: active profile is \(prof[1]), want \(current), retrying")
+                guard prof[1] == current else {
+                    throw NSError(domain: "RoyalKey", code: 5, userInfo: [NSLocalizedDescriptionKey: "没切回配置档 \(current + 1)"])
+                }
             }
             profile = current
             // 灯效跟着激活的配置档存（2026-12-02 黑色 D98：在别的配置档激活时写，刷机后配置档 1 留下了默认的波浪），
-            // 备份里是备份时激活档的灯效，切回那个配置档以后再写
-            // 刚刷完机键盘偶尔丢命令（2026-12-02 刷 4.10.12 后灯效还是默认的波浪）：读回核对，不对就重写
-            for _ in 0..<3 {
-                KeyboardDevice.debugNote("restore: light")
+            // 备份里是备份时激活档的灯效，切回那个配置档以后再写；写完读回核对，不对就重写
+            try await restoreStep("light") {
                 try await io { try $0.write(b.light.encode(side: false)) }
-                KeyboardDevice.debugNote("restore: side light")
                 try await io { try $0.write(b.sideLight.encode(side: true)) }
-                KeyboardDevice.debugNote("restore: read back light")
                 let l = try await io { try $0.query(Proto.query(.getLight)) }
                 let s = try await io { try $0.query(Proto.query(.getSideLight)) }
-                if LightSetting.decode(l)?.mode == b.light.mode, LightSetting.decode(s)?.mode == b.sideLight.mode { break }
-                log.notice("restore: light not applied, rewriting")
-                KeyboardDevice.debugNote("restore: light not applied, rewriting")
+                guard LightSetting.decode(l)?.mode == b.light.mode, LightSetting.decode(s)?.mode == b.sideLight.mode else {
+                    throw NSError(domain: "RoyalKey", code: 6, userInfo: [NSLocalizedDescriptionKey: "灯效没写进去"])
+                }
             }
+            KeyboardDevice.debugNote("restore: done")
         }
         await reloadAll()
     }

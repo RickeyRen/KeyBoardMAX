@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 每个键的附加状态（选中、已改键、按键测试等）
 struct KeyDecoration {
-    enum Highlight { case none, selected, remapped, disabled, pressed, tested }
+    enum Highlight { case none, selected, remapped, disabled, pressed, tested, celebrate }
     var highlight: Highlight = .none
     var sublabel: String?
     var dimmed = false
@@ -181,6 +181,10 @@ struct KeyboardView: View {
             faceTone = Color(red: 0.13, green: 0.36, blue: 0.22)
             sideTone = Color(red: 0.08, green: 0.22, blue: 0.13)
             legend = Color(red: 0.7, green: 1, blue: 0.8)
+        case .celebrate:
+            faceTone = Color(red: 0.3, green: 0.95, blue: 0.55)
+            sideTone = Color(red: 0.12, green: 0.55, blue: 0.3)
+            legend = .white
         }
         if hovered && deco.highlight != .selected { ring = (Color.accentColor.opacity(0.7), 1.4) }
 
