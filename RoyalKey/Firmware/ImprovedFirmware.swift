@@ -78,8 +78,8 @@ struct ImprovedFirmware: Identifiable, Sendable {
         ])
 
     static let yc500 = ImprovedFirmware(
-        board: .yc500, version: 1, resource: "yc500-909-improved",
-        sha256: "ac7be0912ab4fb3844a63a79b7ba863ae53ba3a62d55fd802fa23ff8ae15f299",
+        board: .yc500, version: 2, resource: "yc500-909-improved",
+        sha256: "a60ff8883eb1f8e6a816ebd42cb85fe6bee87943a92a221a7975a28803d3c65c",
         appPID: 0x4015, bootPID: 0x4016, deviceIDs: [909, 2487],
         title: "SoC 主板（yc500）", baseVersion: "1.09",
         // 实测（性能页）：原厂扫描 ~500 Hz、报告最短 2 ms；改进后扫描 1005 Hz、报告最短 0.98 ms
@@ -88,6 +88,7 @@ struct ImprovedFirmware: Identifiable, Sendable {
             Feature(icon: "checkmark.shield", title: "提速不丢键", detail: "扫得更快，同一列两个键 1 ms 内先后按也都认得到"),
             Feature(icon: "waveform.path.ecg", title: "扫键计数器", detail: "性能页实时显示键盘真实的扫描率"),
             Feature(icon: "switch.2", title: "三模切换方式", detail: "开关、Fn + Q/W/E/R，或两者都用"),
+            Feature(icon: "fn", title: "Fn 键通知", detail: "按下、松开都告诉驱动，按键测试能测到 Fn"),
             Feature(icon: "cross.case", title: "救砖入口", detail: "拔线后按住 Esc 再插上，进刷机模式重刷"),
             Feature(icon: "number", title: "固件版本号", detail: "驱动认得出增强固件和版本，刷完自动核对"),
         ])

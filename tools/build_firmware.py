@@ -13,7 +13,7 @@ OUT = os.path.join(ROOT, 'RoyalKey', 'Resources', 'Firmware')
 PY = sys.executable
 
 OLD_VERSION = 13     # 旧款主板（634 v4.10）：救砖 + 三模切换方式 + FN 通知 + 扫键计数 + 1000 Hz 以上扫键 + 0xBA（经 2.4G 接收器也能用 0x3A）+ 0x3B/0x3C 分段读写键位表（2.4G 下改键）+ Fn+Q/W/E/R 认实际模式（快捷键切的蓝牙也能选通道、配对）
-SOC_VERSION = 1      # SoC 主板（909 v1.09）：救砖 + 三模切换方式 + 扫键计数 + 1 ms 扫键 / 有线 1000 Hz
+SOC_VERSION = 2      # SoC 主板（909 v1.09）：救砖 + 三模切换方式 + 扫键计数 + 1 ms 扫键 / 有线 1000 Hz + FN 通知
 STOCK_SHA = {'634_v410.raw': '5aa44b75ada9c431fe972bcb91e8604ec04bff775dd586d923aca28ef244b6c1',
              '909_v109.raw': '26c7d8f1e2129bc192c57953d3fd3bf8057eaf844eaf057d67e42fec5c187c54'}
 
@@ -77,12 +77,14 @@ def main():
         run('patch_soc_modesrc.py', p('s1.raw'), p('s2.raw'), '--default', 'hotkey')
         run('patch_soc_scanstat.py', p('s2.raw'), p('s3.raw'))
         r = ranges_from(run('patch_soc_fastscan.py', p('s3.raw'), p('s4.raw')), 'flash_soc.py ranges:')
-        r += ',' + ranges_from(run('patch_version.py', 'soc', p('s4.raw'), p('soc.raw'), str(SOC_VERSION)), 'extra ranges:')
+        r += ',' + ranges_from(run('patch_soc_fnnotify.py', p('s4.raw'), p('s5.raw')), 'extra ranges:')
+        r += ',' + ranges_from(run('patch_version.py', 'soc', p('s5.raw'), p('soc.raw'), str(SOC_VERSION)), 'extra ranges:')
         run('emu_soc_backdoor.py', p('soc.raw'))
         run('emu_soc_modesrc.py', p('soc.raw'), 'hotkey')
         run('emu_soc_scanstat.py', p('soc.raw'))
         run('emu_soc_fastscan.py', p('s4.raw'), p('s3.raw'))
-        run('emu_version.py', 'soc', p('soc.raw'), p('s4.raw'), str(SOC_VERSION))
+        run('emu_soc_fnnotify.py', p('soc.raw'), p('s4.raw'))
+        run('emu_version.py', 'soc', p('soc.raw'), p('s5.raw'), str(SOC_VERSION))
         soc = open(p('soc.raw'), 'rb').read()
         check_ranges(soc, open(stock, 'rb').read(), r)
 
