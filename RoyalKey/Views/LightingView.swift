@@ -13,6 +13,9 @@ struct LightingView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
+                if store.options.lightOff || (store.colorway.hasSideLight && store.options.sideLightOff) {
+                    lightsOffNotice
+                }
                 PreviewStage(dark: true) {
                     KeyboardDisplay(layout: store.layout, light: main, sideLight: side)
                 }
@@ -41,10 +44,44 @@ struct LightingView: View {
         .onAppear {
             main = store.light; side = store.sideLight; loaded = true
         }
+        .task { await store.refreshOptions() }
         .onChange(of: store.light) { _, v in if pending == nil { main = v } }
         .onChange(of: store.sideLight) { _, v in if pending == nil { side = v } }
         .onChange(of: main) { _, v in schedule(v, side: false) }
         .onChange(of: side) { _, v in schedule(v, side: true) }
+    }
+
+    /// 键盘上的灯光开关（旧款主板 Fn + Delete）关掉了灯：选什么灯效都不会亮，驱动读到的灯效照旧
+    private var lightsOffNotice: some View {
+        let mainOff = store.options.lightOff
+        let sideOff = store.colorway.hasSideLight && store.options.sideLightOff
+        let what = mainOff && sideOff ? "主灯和侧灯" : mainOff ? "灯光" : "侧灯"
+        return HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "lightbulb.slash.fill")
+                .font(.title2).foregroundStyle(.orange)
+                .frame(width: 40, height: 40)
+                .background(.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(what)被键盘上的开关关掉了").font(.headline)
+                Text("多半是按到了 Fn + Delete（灯光开关，再按一次就亮）。这个开关存在键盘里，拔线、断电都不会恢复；关着的时候选什么灯效都不亮。")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            if mainOff {
+                Button("打开灯光") { Task { await store.turnLightsOn(side: false) } }
+                    .buttonStyle(.borderedProminent)
+            }
+            if sideOff {
+                Button("打开侧灯") { Task { await store.turnLightsOn(side: true) } }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.orange.opacity(0.25)))
+        .disabled(store.busy)
     }
 
     private var binding: Binding<LightSetting> { target == .side && store.colorway.hasSideLight ? $side : $main }

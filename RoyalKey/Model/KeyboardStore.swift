@@ -301,6 +301,27 @@ final class KeyboardStore {
         }
     }
 
+    /// 重新读当前配置档的键盘选项（灯光总开关等）。键盘上按 Fn 组合键改了这些设置不会通知驱动，进灯光页时读一次
+    func refreshOptions() async {
+        guard status == .ready else { return }
+        let p = profile
+        if let op = try? await io({ try $0.query(Proto.query(.getKBOption, [p])) }) { options = KBOptions.decode(op) }
+    }
+
+    /// 打开被键盘上的灯光开关（旧款主板是 Fn + Delete）关掉的灯。
+    /// 固件里这个开关是当前配置档选项的 bit4（侧灯 bit5），外加全局字节 0x1C 记“是被开关关掉的”；
+    /// Fn + Delete 再按一次时看 0x1C 决定开还是关，所以开灯时两个都清掉，键盘上的开关下次按才是“关”
+    func turnLightsOn(side: Bool) async {
+        var o = options
+        if side { o.sideLightOff = false } else { o.lightOff = false; o.raw4 = 0 }
+        let p = profile, packet = o.encode(profile: p), new = o
+        await run(side ? "打开侧灯" : "打开灯光", success: side ? "侧灯已打开" : "灯光已打开") {
+            try await io { try $0.write(packet, postDelay: 300) }
+            options = new
+        }
+        await refreshOptions()
+    }
+
     func applyLight(_ s: LightSetting, side: Bool) async {
         await run(side ? "设置侧灯" : "设置灯效") {
             try await io { try $0.write(s.encode(side: side), postDelay: 300) }
