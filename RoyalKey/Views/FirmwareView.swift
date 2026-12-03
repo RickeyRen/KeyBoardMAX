@@ -22,6 +22,9 @@ struct FirmwareView: View {
     private var settledScanHz: Double? { liveSamples >= 4 ? liveScanHz : nil }
     /// 没连键盘时预览哪块主板的增强固件
     @State private var previewBoard: ImprovedFirmware.Board = .yc500
+    @AppStorage("experimentalFirmware") private var experimental = false
+    @State private var confirmExperimental = false
+    @Environment(Router.self) private var router
 
     var body: some View {
         ScrollView {
@@ -48,8 +51,13 @@ struct FirmwareView: View {
                         changelogCard(fw, installed: store.firmwarePatch)
                     } else {
                         FWCard {
-                            Label("这把键盘（设备号 \(store.deviceID.map(String.init) ?? "未知")）没有对应的增强固件。", systemImage: "questionmark.circle")
-                                .foregroundStyle(.secondary)
+                            if let m = store.experimentalModel {
+                                Label("这把是 \(m.name)（设备号 \(String(m.devID))）。它的增强固件是移植过来的，还没在真机上验证，在“社区测试”里一步步刷。",
+                                      systemImage: "testtube.2").foregroundStyle(.secondary)
+                            } else {
+                                Label("这把键盘（设备号 \(store.deviceID.map(String.init) ?? "未知")）没有对应的增强固件。", systemImage: "questionmark.circle")
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                     keyboardCard
@@ -60,10 +68,18 @@ struct FirmwareView: View {
                               let release = updates.release(for: .of(id.board)) {
                         rescueCard(.of(id.board), release: release, identity: id, device: dev)
                     } else {
+                        if let dev = bootList.first, let id = FlashRecords.experimentalIdentity(bootPID: dev.productID) {
+                            FWCard {
+                                Label("键盘停在刷机模式。这台电脑最近连的是社区测试的 \(id.model.name)，请到“社区测试”页救砖（刷回它的原厂固件）。",
+                                      systemImage: "cross.case").foregroundStyle(.orange)
+                            }
+                        }
                         disconnectedCard
                         previewGains
                     }
                 }
+
+                experimentalCard
 
                 HStack(spacing: 10) {
                     Button("打开固件文件工具…") { showFileTool = true }
@@ -345,6 +361,31 @@ struct FirmwareView: View {
         }
     }
 
+    /// 实验性固件（社区测试）开关：默认关；打开前讲清风险
+    private var experimentalCard: some View {
+        FWCard {
+            HStack(alignment: .top, spacing: 14) {
+                IconBadge(icon: "testtube.2", tint: .purple)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("实验性固件（社区测试）").font(.headline)
+                    Text("增强固件已经移植到 \(ExperimentalCatalog.bundled.models.count) 款别家同芯片键盘，但只在仿真里验证过。手上有这些键盘、愿意帮忙在真机上验证的，可以打开它，侧栏会多出“社区测试”页。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                Toggle("", isOn: Binding(get: { experimental }, set: { on in
+                    if on { confirmExperimental = true } else { experimental = false; if router.page == .communityTest { router.page = .firmware } }
+                }))
+                .toggleStyle(.switch).labelsHidden()
+            }
+        }
+        .alert("打开实验性固件？", isPresented: $confirmExperimental) {
+            Button("取消", role: .cancel) {}
+            Button("我了解风险，打开") { experimental = true }
+        } message: {
+            Text("这些固件没有在真机上验证过，可能让键盘不能正常工作，严重时要靠救砖入口才能救回来。刷第三方固件会失去原厂保修。社区测试页会一步步来：先证明刷机通路和救砖入口可用，再刷完整固件。")
+        }
+    }
+
     private var phaseText: String {
         switch store.flashPhase {
         case .preparing: "准备固件：取原厂底包、打补丁、核对…"
@@ -395,7 +436,7 @@ private enum Gain {
     static let stock = Color.primary.opacity(0.22)
 }
 
-private struct FWCard<Content: View>: View {
+struct FWCard<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         content
@@ -406,7 +447,7 @@ private struct FWCard<Content: View>: View {
     }
 }
 
-private struct IconBadge: View {
+struct IconBadge: View {
     let icon: String
     let tint: Color
     var body: some View {

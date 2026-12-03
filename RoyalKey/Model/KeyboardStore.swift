@@ -209,6 +209,16 @@ final class KeyboardStore {
             deviceID = Int(info[2]) << 8 | Int(info[1])
             // 接收器在键盘没连上时可能回空包：读不出版本 / 设备号就当没连上
             if viaReceiver, firmware == 0 || deviceID == 0 { throw HIDError.disconnected }
+            // 不是御斧 Y98 / D98（社区测试的别家键盘，或者不认识的同方案键盘）：配置格式和键位排法都不一样，
+            // 只读版本号、设备号、增强固件版本，不读也不写任何设置
+            if isForeign {
+                if !viaReceiver, let m = experimentalModel, productID == m.appPID { FlashRecords.rememberConnected(experimental: m) }
+                modeSource = nil
+                firmwarePatch = nil
+                if !viaReceiver, let r = try? await io({ try $0.query(ModeSourceState.query()) }) { firmwarePatch = ModeSourceState.patchVersion(r) }
+                status = .ready
+                return
+            }
             // 记下这台电脑上最近连过的主板：键盘停在刷机模式（没有设备号可读）时据此认是哪一把
             if !viaReceiver, let fw = ImprovedFirmware.forDevice(deviceID), productID == fw.appPID {
                 FlashRecords.rememberConnected(fw, deviceID: deviceID ?? 0)
@@ -631,6 +641,8 @@ final class KeyboardStore {
         case finishing
         case rebooting
         case restoring
+        /// 社区测试第 2 阶段：等用户拔线、按住 Esc 再插上
+        case waitingEsc
         case done(String)
         case failed(String)
 
@@ -770,6 +782,121 @@ final class KeyboardStore {
             }
         }
         flashPhase = .done(backup == nil ? "已刷入增强固件 \(verText)" : "已刷入增强固件 \(verText)，原来的配置已恢复")
+    }
+
+    // MARK: 社区测试（别家键盘的实验性固件）
+
+    /// 连着的键盘不是御斧 Y98 / D98
+    var isForeign: Bool { deviceID.map { !Self.knownDeviceIDs.contains($0) } ?? false }
+
+    /// 连着的键盘在社区测试目录里
+    var experimentalModel: ExperimentalModel? { isForeign ? ExperimentalCatalog.bundled.model(deviceID: deviceID) : nil }
+
+    @ObservationIgnored private var escWaitCancelled = false
+
+    /// 刷社区测试的固件（原厂 / 救砖入口测试版 / 增强固件）。不备份、不恢复配置：别家键盘的配置格式我们不认识，刷完是出厂设置。
+    /// `rescue`：键盘停在刷机模式（救砖），由社区测试页先认出型号、用户确认过。成功返回 true
+    @discardableResult
+    func flashExperimental(_ m: ExperimentalModel, stage: ExperimentalModel.Stage, rescue: Bool = false) async -> Bool {
+        guard !isFlashing else { return false }
+        func fail(_ msg: String) -> Bool {
+            flashPhase = .failed(msg)
+            CommunityTests.update(m.devID) { $0.problems.append("\(Date.now.formatted(.iso8601)) \(stage.title)：\(msg)") }
+            return false
+        }
+        if !rescue {
+            guard !viaReceiver else { return fail("经 2.4G 接收器不能刷机：请插上 USB 线、把键盘拨到有线再刷") }
+            guard isConnected, deviceID == m.devID, productID == m.appPID else {
+                flashPhase = .failed("连着的键盘（设备号 \(deviceID.map(String.init) ?? "未知")）不是 \(m.name)，已停止")
+                return false
+            }
+        }
+        // 一步步来：前一阶段没通过不让刷后一阶段
+        let rec = CommunityTests.record(m.devID)
+        if stage == .rescue, rec.stockFlashed == nil { return fail("先完成第 1 阶段（刷回原厂固件）") }
+        if stage == .full, rec.rescueEntered == nil { return fail("先完成第 2 阶段（验证救砖入口）") }
+
+        flashPhase = .preparing
+        let image: FirmwareImage
+        do {
+            let stock = try await StockFirmware.load(name: m.stock, sha256: m.stockSHA256)
+            image = try m.image(stage, stock: stock)
+        } catch {
+            return fail("没有刷机：\(error.localizedDescription)")
+        }
+
+        let dev = rescue ? nil : device
+        FlashRecords.beginFlash(experimental: m, stage: stage)
+        flashPhase = rescue ? .waitingBoot : .enteringBoot
+        do {
+            _ = try await Task.detached(priority: .userInitiated) { [weak self] in
+                try FirmwareFlasher.flash(image, bootPID: m.bootPID,
+                                          enterBoot: dev.map { d in { try d.sendOnly($0) } },
+                                          progress: { step in
+                    Task { @MainActor in self?.flashStep(step) }
+                })
+            }.value
+        } catch {
+            return fail("刷机没完成：\(error.localizedDescription)\n键盘可能停在刷机模式：拔线等 3 秒再插上，回到这一页点“刷回原厂固件（救砖）”。")
+        }
+
+        flashPhase = .rebooting
+        let wantPatch = stage == .full ? m.full.version : nil
+        let ok = await waitUntil(seconds: 60) { [self] in
+            status == .ready && deviceID == m.devID && firmware.map(Int.init) == m.stockVersion && firmwarePatch == wantPatch
+        }
+        guard ok else {
+            let now = isConnected ? "设备号 \(deviceID.map(String.init) ?? "?")、版本 \(firmwareVersionText ?? "?")\(firmwarePatch.map { "（增强 \($0)）" } ?? "")" : "键盘没回来"
+            return fail("写入完成了，但键盘重启后和预期不一样（现在：\(now)）")
+        }
+        FlashRecords.endFlash()
+        CommunityTests.update(m.devID) { r in
+            switch stage {
+            case .stock: r.stockFlashed = .now
+            case .rescue: r.rescueFlashed = .now
+            case .full: r.fullFlashed = .now
+            }
+        }
+        flashPhase = .done("已刷入\(m.name)的\(stage.title)")
+        return true
+    }
+
+    /// 第 2 阶段：刷救砖入口测试版 → 等用户拔线、按住 Esc 插上 → 看到刷机设备就算通过 → 刷回原厂
+    func testRescueEntry(_ m: ExperimentalModel) async {
+        guard await flashExperimental(m, stage: .rescue) else { return }
+        escWaitCancelled = false
+        flashPhase = .waitingEsc
+        let end = Date.now.addingTimeInterval(180)
+        var entered = false
+        while Date.now < end, !escWaitCancelled {
+            if !isConnected, FirmwareFlasher.bootDeviceList(pids: [m.bootPID]).count == 1 { entered = true; break }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        guard entered else {
+            flashPhase = escWaitCancelled ? .idle : .failed("3 分钟内没看到刷机设备。救砖入口测试版还在键盘里（能正常用）；可以再试一次，或者在第 1 阶段刷回原厂固件。")
+            if !escWaitCancelled {
+                CommunityTests.update(m.devID) { $0.problems.append("\(Date.now.formatted(.iso8601)) 救砖入口：按住 Esc 插线 3 分钟内没进刷机模式") }
+            }
+            return
+        }
+        CommunityTests.update(m.devID) { $0.rescueEntered = .now }
+        flashPhase = .idle
+        await flashExperimental(m, stage: .stock, rescue: true)
+    }
+
+    func cancelEscWait() { escWaitCancelled = true }
+
+    /// 第 3 阶段：刷增强固件 → 读扫键计数算实际扫描率
+    func testFullFirmware(_ m: ExperimentalModel) async {
+        guard await flashExperimental(m, stage: .full) else { return }
+        try? await Task.sleep(for: .seconds(1))
+        guard let a = await readScanCount() else { return }
+        let t0 = ProcessInfo.processInfo.systemUptime
+        try? await Task.sleep(for: .seconds(2))
+        guard let b = await readScanCount() else { return }
+        let hz = Double(b &- a) / (ProcessInfo.processInfo.systemUptime - t0)
+        CommunityTests.update(m.devID) { $0.scanHz = hz }
+        flashPhase = .done(String(format: "已刷入%@的增强固件，实测扫描率 %.0f Hz", m.name, hz))
     }
 
     private func flashStep(_ step: FirmwareFlasher.Step) {

@@ -51,6 +51,12 @@ struct FirmwareImage: Equatable {
 
     /// 从原厂服务器下载的文件（raw deflate）或已经解压的文件读入
     init(fileData: Data) throws {
+        // 带屏幕的型号，厂商服务器上是 zip：主控固件是里面的 firmwareFile.bin（另一份 firmwareOledFile.bin 是屏幕的，不刷）
+        if fileData.starts(with: [0x50, 0x4B, 0x03, 0x04]) {
+            guard let bin = ZipArchive.entry("firmwareFile.bin", in: fileData) else { throw Failure.decompressFailed }
+            try self.init(raw: [UInt8](bin))
+            return
+        }
         if let unpacked = try? (fileData as NSData).decompressed(using: .zlib) as Data, unpacked.count > Self.appOffset {
             try self.init(raw: [UInt8](unpacked))
         } else if fileData.count > Self.appOffset, Self.looksValid([UInt8](fileData)) {
@@ -175,3 +181,38 @@ private func le32(_ b: [UInt8], _ o: Int) -> UInt32 {
 private func le24(_ v: UInt32) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF), UInt8(v >> 16 & 0xFF)] }
 
 private func pad(_ b: [UInt8]) -> [UInt8] { b + [UInt8](repeating: 0, count: 64 - b.count) }
+
+
+/// 只读 zip：按中央目录找一个文件，支持“不压缩”和 deflate 两种。只用来解开厂商的固件包
+enum ZipArchive {
+    static func entry(_ name: String, in data: Data) -> Data? {
+        let b = [UInt8](data)
+        func u16(_ o: Int) -> Int { o + 2 <= b.count ? Int(b[o]) | Int(b[o + 1]) << 8 : -1 }
+        func u32(_ o: Int) -> Int { o + 4 <= b.count ? u16(o) | u16(o + 2) << 16 : -1 }
+        // 中央目录结束记录：从末尾往前找 50 4B 05 06
+        guard b.count >= 22, let eocd = stride(from: b.count - 22, through: max(0, b.count - 22 - 0xFFFF), by: -1)
+            .first(where: { u32($0) == 0x0605_4B50 }) else { return nil }
+        var p = u32(eocd + 16)
+        for _ in 0..<u16(eocd + 10) {
+            guard u32(p) == 0x0201_4B50 else { return nil }
+            let method = u16(p + 10), csize = u32(p + 20), usize = u32(p + 24)
+            let nlen = u16(p + 28), elen = u16(p + 30), clen = u16(p + 32), local = u32(p + 42)
+            guard p + 46 + nlen <= b.count else { return nil }
+            if String(decoding: b[(p + 46)..<(p + 46 + nlen)], as: UTF8.self) == name {
+                guard u32(local) == 0x0403_4B50 else { return nil }
+                let start = local + 30 + u16(local + 26) + u16(local + 28)
+                guard start >= 0, start + csize <= b.count else { return nil }
+                let comp = Data(b[start..<(start + csize)])
+                switch method {
+                case 0: return comp
+                case 8:
+                    guard let out = try? (comp as NSData).decompressed(using: .zlib) as Data, out.count == usize else { return nil }
+                    return out
+                default: return nil
+                }
+            }
+            p += 46 + nlen + elen + clen
+        }
+        return nil
+    }
+}

@@ -1,0 +1,3957 @@
+{
+ "format": 1,
+ "models": [
+  {
+   "devID": 1041,
+   "name": "KiiBoom Phantom 68",
+   "stock": "1041_v106",
+   "stockSHA256": "d08268ea2181bfcfeb4f69785e89b70619571ddb3bb094b85ba0575dd2d00795",
+   "stockVersion": 262,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "1c9ea9ee575a6012dfa3cae9fc2d7dd696269d2b7e0c8eca716dd34d426b48f9",
+    "chunks": [
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "UPs="
+     },
+     {
+      "o": 211456,
+      "d": "ELUHTP8gIHDj97D84/eu/CB4wAcB1O73D/ri9w=="
+     },
+     {
+      "o": 211485,
+      "d": "+xC9lg8C"
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "812572a0933b09785dce4ee181861060f634a6fb5c6054c1e8d894d43b9b44a6",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gT4D"
+     },
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "UPs="
+     },
+     {
+      "o": 95134,
+      "d": "HPAP/A=="
+     },
+     {
+      "o": 99686,
+      "d": "G/Dr+w=="
+     },
+     {
+      "o": 125340,
+      "d": "iQ=="
+     },
+     {
+      "o": 125394,
+      "d": "FfA1+Q=="
+     },
+     {
+      "o": 142714,
+      "d": "EPDB/w=="
+     },
+     {
+      "o": 211456,
+      "d": "ELUHTP8gIHDj97D84/eu/CB4wAcB1O73D/ri9w=="
+     },
+     {
+      "o": 211485,
+      "d": "+xC9lg8C"
+     },
+     {
+      "o": 211520,
+      "d": "BrXh94f7BCg="
+     },
+     {
+      "o": 211529,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 211535,
+      "d": "vw=="
+     },
+     {
+      "o": 211745,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 211783,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 211811,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 211823,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 211829,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 211841,
+      "d": "4A=="
+     },
+     {
+      "o": 211843,
+      "d": "IAZJ"
+     },
+     {
+      "o": 211847,
+      "d": "vTgbAg=="
+     },
+     {
+      "o": 211852,
+      "d": "GBsC"
+     },
+     {
+      "o": 211856,
+      "d": "aAsC"
+     },
+     {
+      "o": 211860,
+      "d": "0AQC"
+     },
+     {
+      "o": 211864,
+      "d": "/AQC"
+     },
+     {
+      "o": 211868,
+      "d": "+AQC"
+     },
+     {
+      "o": 211872,
+      "d": "5QQC"
+     },
+     {
+      "o": 211904,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 211915,
+      "d": "JQ=="
+     },
+     {
+      "o": 211917,
+      "d": "IAa9HBsC"
+     },
+     {
+      "o": 211937,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 211973,
+      "d": "vQ=="
+     },
+     {
+      "o": 211975,
+      "d": "vzgbAg=="
+     },
+     {
+      "o": 211980,
+      "d": "HBsC"
+     },
+     {
+      "o": 212032,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 212039,
+      "d": "JWBd"
+     },
+     {
+      "o": 212043,
+      "d": "qUhVATUSLfnb4/eK+w=="
+     },
+     {
+      "o": 212057,
+      "d": "JWBd"
+     },
+     {
+      "o": 212061,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 212079,
+      "d": "v8APAg=="
+     },
+     {
+      "o": 212096,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 212117,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 212127,
+      "d": "eAYoBtHl90T94fdZ+AHg6veL/hC9IBsC"
+     },
+     {
+      "o": 212152,
+      "d": "nA0C"
+     },
+     {
+      "o": 212156,
+      "d": "aAsC"
+     },
+     {
+      "o": 212225,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 212247,
+      "d": "vTgbAg=="
+     },
+     {
+      "o": 212289,
+      "d": "tQhI"
+     },
+     {
+      "o": 212293,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 212311,
+      "d": "IuP3Df4BSA=="
+     },
+     {
+      "o": 212319,
+      "d": "eA=="
+     },
+     {
+      "o": 212321,
+      "d": "vQ=="
+     },
+     {
+      "o": 212323,
+      "d": "v0wPAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1151,
+   "name": "Keydous NJ87",
+   "stock": "1151_v118",
+   "stockSHA256": "a1e4e7e32edea7f6c12aaeb2da0ae0806845009d6e39ea6f9661f61f09cfe42b",
+   "stockVersion": 280,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "943319233d9679272d1878760cefd0ad9b5721843060102cf271cfd72c01be63",
+    "chunks": [
+     {
+      "o": 66392,
+      "d": "JA=="
+     },
+     {
+      "o": 66394,
+      "d": "Uvg="
+     },
+     {
+      "o": 214016,
+      "d": "ELUHTP8gIHDj9w754/cM+SB4wAcB1O73efnh91D/EL1iDgI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "6a2f23e3b94511584a2044e0fe04a3d9c6ce2ba1637b664860b2b2e47caad2b3",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gUgD"
+     },
+     {
+      "o": 66392,
+      "d": "JA=="
+     },
+     {
+      "o": 66394,
+      "d": "Uvg="
+     },
+     {
+      "o": 95834,
+      "d": "HPCx/w=="
+     },
+     {
+      "o": 100436,
+      "d": "G/B0/w=="
+     },
+     {
+      "o": 126640,
+      "d": "iQ=="
+     },
+     {
+      "o": 126694,
+      "d": "FfCr"
+     },
+     {
+      "o": 145138,
+      "d": "EfAF+A=="
+     },
+     {
+      "o": 214016,
+      "d": "ELUHTP8gIHDj9w754/cM+SB4wAcB1O73efnh91D/EL1iDgI="
+     },
+     {
+      "o": 214080,
+      "d": "BrXh9xj/BCg="
+     },
+     {
+      "o": 214089,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 214095,
+      "d": "vw=="
+     },
+     {
+      "o": 214305,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 214343,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 214371,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 214383,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 214389,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 214401,
+      "d": "4A=="
+     },
+     {
+      "o": 214403,
+      "d": "IAZJ"
+     },
+     {
+      "o": 214407,
+      "d": "vQ=="
+     },
+     {
+      "o": 214409,
+      "d": "HQI="
+     },
+     {
+      "o": 214412,
+      "d": "4BwC"
+     },
+     {
+      "o": 214416,
+      "d": "HAsC"
+     },
+     {
+      "o": 214420,
+      "d": "hQQC"
+     },
+     {
+      "o": 214424,
+      "d": "sAQC"
+     },
+     {
+      "o": 214428,
+      "d": "rAQC"
+     },
+     {
+      "o": 214432,
+      "d": "mQQC"
+     },
+     {
+      "o": 214464,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 214475,
+      "d": "JQ=="
+     },
+     {
+      "o": 214477,
+      "d": "IAa95BwC"
+     },
+     {
+      "o": 214497,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 214533,
+      "d": "vQ=="
+     },
+     {
+      "o": 214535,
+      "d": "vw=="
+     },
+     {
+      "o": 214537,
+      "d": "HQI="
+     },
+     {
+      "o": 214540,
+      "d": "5BwC"
+     },
+     {
+      "o": 214592,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 214599,
+      "d": "JWBd"
+     },
+     {
+      "o": 214603,
+      "d": "qUhVATUSLfnb4vfo/w=="
+     },
+     {
+      "o": 214617,
+      "d": "JWBd"
+     },
+     {
+      "o": 214621,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 214639,
+      "d": "v4wOAg=="
+     },
+     {
+      "o": 214656,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 214677,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 214687,
+      "d": "eAYoBtHl9wb64Pfz/AHg6vcV/BC96BwC"
+     },
+     {
+      "o": 214712,
+      "d": "UAwC"
+     },
+     {
+      "o": 214716,
+      "d": "HAsC"
+     },
+     {
+      "o": 214785,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 214807,
+      "d": "vQ=="
+     },
+     {
+      "o": 214809,
+      "d": "HQI="
+     },
+     {
+      "o": 214849,
+      "d": "tQhI"
+     },
+     {
+      "o": 214853,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 214871,
+      "d": "IuP3IfsBSA=="
+     },
+     {
+      "o": 214879,
+      "d": "eA=="
+     },
+     {
+      "o": 214881,
+      "d": "vQ=="
+     },
+     {
+      "o": 214883,
+      "d": "vxgOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1242,
+   "name": "凯酷 KC84 pro",
+   "stock": "1242_v102",
+   "stockSHA256": "fcb1ffb43d1866fa1044877541e4b56308942dbdb5213aa405f4d41a79c124b7",
+   "stockVersion": 258,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "7ef59396959cf6b722144a7e1bcfa429dfafbee2e1bf341453b42260284c6b71",
+    "chunks": [
+     {
+      "o": 66392,
+      "d": "Iw=="
+     },
+     {
+      "o": 66394,
+      "d": "0vs="
+     },
+     {
+      "o": 211712,
+      "d": "ELUHTP8gIHDj90D94/c+/SB4wAcB1O73d/ni9yr7EL06DwI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "5e555a3bb85be5669e3270ee15d276b365f40ab92dd369458779c1ea76135e5d",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gT8D"
+     },
+     {
+      "o": 66392,
+      "d": "Iw=="
+     },
+     {
+      "o": 66394,
+      "d": "0vs="
+     },
+     {
+      "o": 95678,
+      "d": "HPB/+w=="
+     },
+     {
+      "o": 100356,
+      "d": "G/Ac+w=="
+     },
+     {
+      "o": 125516,
+      "d": "iQ=="
+     },
+     {
+      "o": 125570,
+      "d": "FfBd+Q=="
+     },
+     {
+      "o": 142658,
+      "d": "EfBd+A=="
+     },
+     {
+      "o": 211712,
+      "d": "ELUHTP8gIHDj90D94/c+/SB4wAcB1O73d/ni9yr7EL06DwI="
+     },
+     {
+      "o": 211776,
+      "d": "BrXi9wT7BCg="
+     },
+     {
+      "o": 211785,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 211791,
+      "d": "vw=="
+     },
+     {
+      "o": 212001,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 212039,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 212067,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 212079,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 212085,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 212097,
+      "d": "4A=="
+     },
+     {
+      "o": 212099,
+      "d": "IAZJ"
+     },
+     {
+      "o": 212103,
+      "d": "vfwaAg=="
+     },
+     {
+      "o": 212108,
+      "d": "3BoC"
+     },
+     {
+      "o": 212112,
+      "d": "GAsC"
+     },
+     {
+      "o": 212116,
+      "d": "gAQC"
+     },
+     {
+      "o": 212120,
+      "d": "rAQC"
+     },
+     {
+      "o": 212124,
+      "d": "qAQC"
+     },
+     {
+      "o": 212128,
+      "d": "lQQC"
+     },
+     {
+      "o": 212160,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 212171,
+      "d": "JQ=="
+     },
+     {
+      "o": 212173,
+      "d": "IAa94BoC"
+     },
+     {
+      "o": 212193,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 212229,
+      "d": "vQ=="
+     },
+     {
+      "o": 212231,
+      "d": "v/waAg=="
+     },
+     {
+      "o": 212236,
+      "d": "4BoC"
+     },
+     {
+      "o": 212288,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 212295,
+      "d": "JWBd"
+     },
+     {
+      "o": 212299,
+      "d": "qUhVATUSLfnb4/ca/A=="
+     },
+     {
+      "o": 212313,
+      "d": "JWBd"
+     },
+     {
+      "o": 212317,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 212335,
+      "d": "v2QPAg=="
+     },
+     {
+      "o": 212352,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 212373,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 212383,
+      "d": "eAYoBtHl98f94fcy+QHg6vdj/hC95BoC"
+     },
+     {
+      "o": 212408,
+      "d": "TA0C"
+     },
+     {
+      "o": 212412,
+      "d": "GAsC"
+     },
+     {
+      "o": 212481,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 212503,
+      "d": "vfwaAg=="
+     },
+     {
+      "o": 212545,
+      "d": "tQhI"
+     },
+     {
+      "o": 212549,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 212567,
+      "d": "IuP3Of8BSA=="
+     },
+     {
+      "o": 212575,
+      "d": "eA=="
+     },
+     {
+      "o": 212577,
+      "d": "vQ=="
+     },
+     {
+      "o": 212579,
+      "d": "v/AOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1244,
+   "name": "凯酷 KC75 pro",
+   "stock": "1244_v102",
+   "stockSHA256": "9f20bc3fe85e79270ea092cd3b7fd5d3b86db9a6d4595fceb64d8675e1e95642",
+   "stockVersion": 258,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "f324335ed2926c6baf30a6e6ab720cddcd3e1508bd66df5c2b46878fec422781",
+    "chunks": [
+     {
+      "o": 66392,
+      "d": "Iw=="
+     },
+     {
+      "o": 66394,
+      "d": "Uvk="
+     },
+     {
+      "o": 210432,
+      "d": "ELUHTP8gIHDj94r+4/eI/iB4wAcB1O732fni99P8EL0uDwI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "1e29fed3d8876f808b6c00fa4baff1049a8b1206da4939ba7c57ce985544a4f5",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gToD"
+     },
+     {
+      "o": 66392,
+      "d": "Iw=="
+     },
+     {
+      "o": 66394,
+      "d": "Uvk="
+     },
+     {
+      "o": 95058,
+      "d": "HPA1+g=="
+     },
+     {
+      "o": 99698,
+      "d": "G/Dl+Q=="
+     },
+     {
+      "o": 124284,
+      "d": "iQ=="
+     },
+     {
+      "o": 124338,
+      "d": "FfBF+Q=="
+     },
+     {
+      "o": 141510,
+      "d": "EfAb+A=="
+     },
+     {
+      "o": 210432,
+      "d": "ELUHTP8gIHDj94r+4/eI/iB4wAcB1O732fni99P8EL0uDwI="
+     },
+     {
+      "o": 210496,
+      "d": "BrXi9638BCg="
+     },
+     {
+      "o": 210505,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 210511,
+      "d": "vw=="
+     },
+     {
+      "o": 210721,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 210759,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 210787,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 210799,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 210805,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 210817,
+      "d": "4A=="
+     },
+     {
+      "o": 210819,
+      "d": "IAZJ"
+     },
+     {
+      "o": 210823,
+      "d": "vfAaAg=="
+     },
+     {
+      "o": 210828,
+      "d": "0BoC"
+     },
+     {
+      "o": 210832,
+      "d": "GAsC"
+     },
+     {
+      "o": 210836,
+      "d": "gAQC"
+     },
+     {
+      "o": 210840,
+      "d": "rAQC"
+     },
+     {
+      "o": 210844,
+      "d": "qAQC"
+     },
+     {
+      "o": 210848,
+      "d": "lQQC"
+     },
+     {
+      "o": 210880,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 210891,
+      "d": "JQ=="
+     },
+     {
+      "o": 210893,
+      "d": "IAa91BoC"
+     },
+     {
+      "o": 210913,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 210949,
+      "d": "vQ=="
+     },
+     {
+      "o": 210951,
+      "d": "v/AaAg=="
+     },
+     {
+      "o": 210956,
+      "d": "1BoC"
+     },
+     {
+      "o": 211008,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 211015,
+      "d": "JWBd"
+     },
+     {
+      "o": 211019,
+      "d": "qUhVATUSLfnb4/dk/Q=="
+     },
+     {
+      "o": 211033,
+      "d": "JWBd"
+     },
+     {
+      "o": 211037,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 211055,
+      "d": "v1gPAg=="
+     },
+     {
+      "o": 211072,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 211093,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 211103,
+      "d": "eAYoBtHl9+b+4feu+wHg6vd7/hC92BoC"
+     },
+     {
+      "o": 211128,
+      "d": "TA0C"
+     },
+     {
+      "o": 211132,
+      "d": "GAsC"
+     },
+     {
+      "o": 211201,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 211223,
+      "d": "vfAaAg=="
+     },
+     {
+      "o": 211265,
+      "d": "tQhI"
+     },
+     {
+      "o": 211269,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 211287,
+      "d": "IuT3efgBSA=="
+     },
+     {
+      "o": 211295,
+      "d": "eA=="
+     },
+     {
+      "o": 211297,
+      "d": "vQ=="
+     },
+     {
+      "o": 211299,
+      "d": "v+QOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1315,
+   "name": "KiiBoom980",
+   "stock": "1315_v114",
+   "stockSHA256": "340002122fedb6ff6a76d981c59aa34cce26933d0f124af41377c430bbb3762b",
+   "stockVersion": 276,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "fe08a382f1c5cf339ab741df0845cc0a6bbf7625cf6de0c8efd5081f66fef892",
+    "chunks": [
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "0P8="
+     },
+     {
+      "o": 213760,
+      "d": "ELUHTP8gIHDj92r64/do+iB4wAcB1O73b/ni9yz5EL1KDgI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "1994d940e89928c3624810baab848f3d8def448f8e7224f38d0497b18c70675b",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gUcD"
+     },
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "0P8="
+     },
+     {
+      "o": 96274,
+      "d": "HPBV/g=="
+     },
+     {
+      "o": 101386,
+      "d": "G/AZ/Q=="
+     },
+     {
+      "o": 127252,
+      "d": "iQ=="
+     },
+     {
+      "o": 127306,
+      "d": "FfD5+Q=="
+     },
+     {
+      "o": 144636,
+      "d": "EfCA+A=="
+     },
+     {
+      "o": 213760,
+      "d": "ELUHTP8gIHDj92r64/do+iB4wAcB1O73b/ni9yz5EL1KDgI="
+     },
+     {
+      "o": 213824,
+      "d": "BrXh98n4BCg="
+     },
+     {
+      "o": 213833,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 213839,
+      "d": "vw=="
+     },
+     {
+      "o": 214049,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 214087,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 214115,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 214127,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 214133,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 214145,
+      "d": "4A=="
+     },
+     {
+      "o": 214147,
+      "d": "IAZJ"
+     },
+     {
+      "o": 214151,
+      "d": "vRgaAg=="
+     },
+     {
+      "o": 214156,
+      "d": "+BkC"
+     },
+     {
+      "o": 214160,
+      "d": "IAsC"
+     },
+     {
+      "o": 214164,
+      "d": "iAQC"
+     },
+     {
+      "o": 214168,
+      "d": "tAQC"
+     },
+     {
+      "o": 214172,
+      "d": "sAQC"
+     },
+     {
+      "o": 214176,
+      "d": "nQQC"
+     },
+     {
+      "o": 214208,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 214219,
+      "d": "JQ=="
+     },
+     {
+      "o": 214221,
+      "d": "IAa9/BkC"
+     },
+     {
+      "o": 214241,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 214277,
+      "d": "vQ=="
+     },
+     {
+      "o": 214279,
+      "d": "vxgaAg=="
+     },
+     {
+      "o": 214284,
+      "d": "/BkC"
+     },
+     {
+      "o": 214336,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 214343,
+      "d": "JWBd"
+     },
+     {
+      "o": 214347,
+      "d": "qUhVATUSLfnb4/dE+Q=="
+     },
+     {
+      "o": 214361,
+      "d": "JWBd"
+     },
+     {
+      "o": 214365,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 214383,
+      "d": "v3QOAg=="
+     },
+     {
+      "o": 214400,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 214421,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 214431,
+      "d": "eAYoBtHl9/P74Pe2/QHg6vfH/RC9"
+     },
+     {
+      "o": 214453,
+      "d": "GgI="
+     },
+     {
+      "o": 214456,
+      "d": "VAwC"
+     },
+     {
+      "o": 214460,
+      "d": "IAsC"
+     },
+     {
+      "o": 214529,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 214551,
+      "d": "vRgaAg=="
+     },
+     {
+      "o": 214593,
+      "d": "tQhI"
+     },
+     {
+      "o": 214597,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 214615,
+      "d": "IuP3efwBSA=="
+     },
+     {
+      "o": 214623,
+      "d": "eA=="
+     },
+     {
+      "o": 214625,
+      "d": "vQ=="
+     },
+     {
+      "o": 214627,
+      "d": "vw=="
+     },
+     {
+      "o": 214629,
+      "d": "DgI="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1343,
+   "name": "AttackShark K75RGB",
+   "stock": "1343_v101",
+   "stockSHA256": "bff675f73e28c3dc5682173cf80b50c2a2fb514cb04a388bdae6791df23d9cc2",
+   "stockVersion": 257,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "b82742acb1f58a4f46b1fbc6c399a3c692f9dad356294e4eb133408b85b4f596",
+    "chunks": [
+     {
+      "o": 66396,
+      "d": "Ig=="
+     },
+     {
+      "o": 66398,
+      "d": "0P4="
+     },
+     {
+      "o": 209152,
+      "d": "ELUHTP8gIHDj99T/4/fS/yB4wAcB1O73R/ri93T+EL0+DwI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "576b9d3d611d36b103b118af933cca135b9195efa484ccc80f374aacf6afb22a",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gTUD"
+     },
+     {
+      "o": 66396,
+      "d": "Ig=="
+     },
+     {
+      "o": 66398,
+      "d": "0P4="
+     },
+     {
+      "o": 94438,
+      "d": "HPDr+A=="
+     },
+     {
+      "o": 98630,
+      "d": "G/B7+Q=="
+     },
+     {
+      "o": 123382,
+      "d": "iQ=="
+     },
+     {
+      "o": 123502,
+      "d": "FfBn+A=="
+     },
+     {
+      "o": 140514,
+      "d": "EPCN/w=="
+     },
+     {
+      "o": 209152,
+      "d": "ELUHTP8gIHDj99T/4/fS/yB4wAcB1O73R/ri93T+EL0+DwI="
+     },
+     {
+      "o": 209216,
+      "d": "BrXh91f/BCg="
+     },
+     {
+      "o": 209225,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 209231,
+      "d": "vw=="
+     },
+     {
+      "o": 209441,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 209479,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 209507,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 209519,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 209525,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 209537,
+      "d": "4A=="
+     },
+     {
+      "o": 209539,
+      "d": "IAZJ"
+     },
+     {
+      "o": 209543,
+      "d": "vdAaAg=="
+     },
+     {
+      "o": 209548,
+      "d": "sBoC"
+     },
+     {
+      "o": 209552,
+      "d": "BAsC"
+     },
+     {
+      "o": 209556,
+      "d": "dAQC"
+     },
+     {
+      "o": 209560,
+      "d": "oAQC"
+     },
+     {
+      "o": 209564,
+      "d": "nAQC"
+     },
+     {
+      "o": 209568,
+      "d": "iQQC"
+     },
+     {
+      "o": 209600,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 209611,
+      "d": "JQ=="
+     },
+     {
+      "o": 209613,
+      "d": "IAa9tBoC"
+     },
+     {
+      "o": 209633,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 209669,
+      "d": "vQ=="
+     },
+     {
+      "o": 209671,
+      "d": "v9AaAg=="
+     },
+     {
+      "o": 209676,
+      "d": "tBoC"
+     },
+     {
+      "o": 209728,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 209735,
+      "d": "JWBd"
+     },
+     {
+      "o": 209739,
+      "d": "qUhVATUSLfnb4/eu/g=="
+     },
+     {
+      "o": 209753,
+      "d": "JWBd"
+     },
+     {
+      "o": 209757,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 209775,
+      "d": "v2gPAg=="
+     },
+     {
+      "o": 209792,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 209813,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 209823,
+      "d": "eAYoBtHl95D+4feI/AHg6vdZ/xC9uBoC"
+     },
+     {
+      "o": 209848,
+      "d": "OA0C"
+     },
+     {
+      "o": 209852,
+      "d": "BAsC"
+     },
+     {
+      "o": 209921,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 209943,
+      "d": "vdAaAg=="
+     },
+     {
+      "o": 209985,
+      "d": "tQhI"
+     },
+     {
+      "o": 209989,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 210007,
+      "d": "IuT33/kBSA=="
+     },
+     {
+      "o": 210015,
+      "d": "eA=="
+     },
+     {
+      "o": 210017,
+      "d": "vQ=="
+     },
+     {
+      "o": 210019,
+      "d": "v/QOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1549,
+   "name": "Monka A75",
+   "stock": "1549_v105",
+   "stockSHA256": "067555ab34d8675f7d150063256e1e9f75564a9356a6d0ebc11b0525e1ab2803",
+   "stockVersion": 261,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "c9a69bf6d19710918e12f3ddb2cfe0851cd21a67230d26f3796236a53c7d2f02",
+    "chunks": [
+     {
+      "o": 66304,
+      "d": "Gg=="
+     },
+     {
+      "o": 66306,
+      "d": "/v4="
+     },
+     {
+      "o": 115948,
+      "d": "DvDI/w=="
+     },
+     {
+      "o": 176384,
+      "d": "ELUHTP8gIHDp90D/6fc+/yB4wAcB1PD33fvp9zP5EL2KDQI="
+     },
+     {
+      "o": 177281,
+      "d": "IAFJCHBwvWAEAg=="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "d7e1a49a256702a95e31da0ee2b7085fa515abd81efa76b9827d2b52984e5cea",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gbUC"
+     },
+     {
+      "o": 66304,
+      "d": "Gg=="
+     },
+     {
+      "o": 66306,
+      "d": "/v4="
+     },
+     {
+      "o": 85940,
+      "d": "FvCE+Q=="
+     },
+     {
+      "o": 88420,
+      "d": "FfBs/Q=="
+     },
+     {
+      "o": 104054,
+      "d": "iQ=="
+     },
+     {
+      "o": 104136,
+      "d": "EfA6/g=="
+     },
+     {
+      "o": 115948,
+      "d": "DvDI/w=="
+     },
+     {
+      "o": 176384,
+      "d": "ELUHTP8gIHDp90D/6fc+/yB4wAcB1PD33fvp9zP5EL2KDQI="
+     },
+     {
+      "o": 176448,
+      "d": "BrXo97L7BCg="
+     },
+     {
+      "o": 176457,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 176463,
+      "d": "vw=="
+     },
+     {
+      "o": 176673,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 176711,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 176739,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 176751,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 176757,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 176769,
+      "d": "4A=="
+     },
+     {
+      "o": 176771,
+      "d": "IAZJ"
+     },
+     {
+      "o": 176775,
+      "d": "vaQbAg=="
+     },
+     {
+      "o": 176780,
+      "d": "hBsC"
+     },
+     {
+      "o": 176784,
+      "d": "iAsC"
+     },
+     {
+      "o": 176788,
+      "d": "TQQC"
+     },
+     {
+      "o": 176792,
+      "d": "cAQC"
+     },
+     {
+      "o": 176796,
+      "d": "bAQC"
+     },
+     {
+      "o": 176800,
+      "d": "YAQC"
+     },
+     {
+      "o": 176832,
+      "d": "D7UESQpoATIKYA+8Ak8DTQ=="
+     },
+     {
+      "o": 176849,
+      "d": "vQ=="
+     },
+     {
+      "o": 176851,
+      "d": "v4gbAg=="
+     },
+     {
+      "o": 176856,
+      "d": "Io4CAR+OAgE="
+     },
+     {
+      "o": 176865,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 176901,
+      "d": "vQ=="
+     },
+     {
+      "o": 176903,
+      "d": "v6QbAg=="
+     },
+     {
+      "o": 176908,
+      "d": "iBsC"
+     },
+     {
+      "o": 176960,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 176967,
+      "d": "JWBd"
+     },
+     {
+      "o": 176971,
+      "d": "qUhVATUSLfnb6fca/g=="
+     },
+     {
+      "o": 176985,
+      "d": "JWBd"
+     },
+     {
+      "o": 176989,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 177007,
+      "d": "v7QNAg=="
+     },
+     {
+      "o": 177024,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 177045,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 177055,
+      "d": "eAYoBtHq9xT/6Pdv+QHg7vd3+RC9jBsC"
+     },
+     {
+      "o": 177080,
+      "d": "mAsC"
+     },
+     {
+      "o": 177084,
+      "d": "iAsC"
+     },
+     {
+      "o": 177153,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 177175,
+      "d": "vaQbAg=="
+     },
+     {
+      "o": 177216,
+      "d": "D7XKB9IPB0g="
+     },
+     {
+      "o": 177225,
+      "d": "eIEHyQ+RQgTQERw7IA=="
+     },
+     {
+      "o": 177239,
+      "d": "Iur3XvgPvAFIAng="
+     },
+     {
+      "o": 177251,
+      "d": "vUANAg=="
+     },
+     {
+      "o": 177280,
+      "d": "//e+/whwcL1gBAI="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1723,
+   "name": "EPOMAKER Dynatab75X-UK",
+   "stock": "1723_v102_oledv103",
+   "stockSHA256": "d873172cc6b3704414bdc79f38ffaf884df28178357418915c53e25b818eb976",
+   "stockVersion": 258,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "cba1c351ea3297cc1786669351d542fa9b3a2c23e48e1379719493e1c7cc0658",
+    "chunks": [
+     {
+      "o": 66404,
+      "d": "Jg=="
+     },
+     {
+      "o": 66406,
+      "d": "TPs="
+     },
+     {
+      "o": 223744,
+      "d": "ELUHTP8gIHDg997+4Pfc/iB4wAcB1Ov3W/7f97n9EL2WDgI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "f677edd1b6865f36a3dece618cbe0f2e752d25b6b67f98b01474ce5b54377fbf",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gW4D"
+     },
+     {
+      "o": 66404,
+      "d": "Jg=="
+     },
+     {
+      "o": 66406,
+      "d": "TPs="
+     },
+     {
+      "o": 96252,
+      "d": "H/Dg+Q=="
+     },
+     {
+      "o": 100488,
+      "d": "HvBa+g=="
+     },
+     {
+      "o": 126986,
+      "d": "iQ=="
+     },
+     {
+      "o": 127044,
+      "d": "F/D8/Q=="
+     },
+     {
+      "o": 147304,
+      "d": "EvDK/g=="
+     },
+     {
+      "o": 223744,
+      "d": "ELUHTP8gIHDg997+4Pfc/iB4wAcB1Ov3W/7f97n9EL2WDgI="
+     },
+     {
+      "o": 223808,
+      "d": "BrXe97f9BCg="
+     },
+     {
+      "o": 223817,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 223823,
+      "d": "vw=="
+     },
+     {
+      "o": 224033,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 224071,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 224099,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 224111,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 224117,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 224129,
+      "d": "4A=="
+     },
+     {
+      "o": 224131,
+      "d": "IAZJ"
+     },
+     {
+      "o": 224135,
+      "d": "vYgdAg=="
+     },
+     {
+      "o": 224140,
+      "d": "aB0C"
+     },
+     {
+      "o": 224144,
+      "d": "WAsC"
+     },
+     {
+      "o": 224148,
+      "d": "lgQC"
+     },
+     {
+      "o": 224152,
+      "d": "wAQC"
+     },
+     {
+      "o": 224156,
+      "d": "vAQC"
+     },
+     {
+      "o": 224160,
+      "d": "qQQC"
+     },
+     {
+      "o": 224192,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 224203,
+      "d": "JQ=="
+     },
+     {
+      "o": 224205,
+      "d": "IAa9bB0C"
+     },
+     {
+      "o": 224225,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 224261,
+      "d": "vQ=="
+     },
+     {
+      "o": 224263,
+      "d": "v4gdAg=="
+     },
+     {
+      "o": 224268,
+      "d": "bB0C"
+     },
+     {
+      "o": 224320,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 224327,
+      "d": "JWBd"
+     },
+     {
+      "o": 224331,
+      "d": "qUhVATUSLfnb4Pe4/Q=="
+     },
+     {
+      "o": 224345,
+      "d": "JWBd"
+     },
+     {
+      "o": 224349,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 224367,
+      "d": "v8AOAg=="
+     },
+     {
+      "o": 224384,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 224405,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 224415,
+      "d": "eAYoBtHi90z/3vf4+gHg6PfC+RC9cB0C"
+     },
+     {
+      "o": 224440,
+      "d": "jAwC"
+     },
+     {
+      "o": 224444,
+      "d": "WAsC"
+     },
+     {
+      "o": 224513,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 224535,
+      "d": "vYgdAg=="
+     },
+     {
+      "o": 224577,
+      "d": "tQhI"
+     },
+     {
+      "o": 224581,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 224599,
+      "d": "IuD3Rf4BSA=="
+     },
+     {
+      "o": 224607,
+      "d": "eA=="
+     },
+     {
+      "o": 224609,
+      "d": "vQ=="
+     },
+     {
+      "o": 224611,
+      "d": "v0wOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1768,
+   "name": "KiiBoom81 V3",
+   "stock": "1768_v104",
+   "stockSHA256": "b5300fa03a6a64942d5fdd0dbfc3c4317ae2bc36c21be37cc018ea333c14a0af",
+   "stockVersion": 260,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "3c99fd65adb928c82df35fd354286d4db2325f9893b63e7c06e2104f489534bc",
+    "chunks": [
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "UP4="
+     },
+     {
+      "o": 212992,
+      "d": "ELUHTP8gIHDj9+L74/fg+yB4wAcB1O73lfni9+75EL1WDgI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "b0fd9763ba7ca80ed952f362bcc6b9b4ed22fa974943104256bb7ff2cec9aaf8",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gUQD"
+     },
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "UP4="
+     },
+     {
+      "o": 96258,
+      "d": "HPDd/A=="
+     },
+     {
+      "o": 100802,
+      "d": "G/C9/A=="
+     },
+     {
+      "o": 126356,
+      "d": "iQ=="
+     },
+     {
+      "o": 126410,
+      "d": "FfA5+g=="
+     },
+     {
+      "o": 144006,
+      "d": "EfA7+A=="
+     },
+     {
+      "o": 212992,
+      "d": "ELUHTP8gIHDj9+L74/fg+yB4wAcB1O73lfni9+75EL1WDgI="
+     },
+     {
+      "o": 213056,
+      "d": "BrXh90b6BCg="
+     },
+     {
+      "o": 213065,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 213071,
+      "d": "vw=="
+     },
+     {
+      "o": 213281,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 213319,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 213347,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 213359,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 213365,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 213377,
+      "d": "4A=="
+     },
+     {
+      "o": 213379,
+      "d": "IAZJ"
+     },
+     {
+      "o": 213383,
+      "d": "vTgcAg=="
+     },
+     {
+      "o": 213388,
+      "d": "GBwC"
+     },
+     {
+      "o": 213392,
+      "d": "EAsC"
+     },
+     {
+      "o": 213396,
+      "d": "dgQC"
+     },
+     {
+      "o": 213400,
+      "d": "pAQC"
+     },
+     {
+      "o": 213404,
+      "d": "oAQC"
+     },
+     {
+      "o": 213408,
+      "d": "jQQC"
+     },
+     {
+      "o": 213440,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 213451,
+      "d": "JQ=="
+     },
+     {
+      "o": 213453,
+      "d": "IAa9HBwC"
+     },
+     {
+      "o": 213473,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 213509,
+      "d": "vQ=="
+     },
+     {
+      "o": 213511,
+      "d": "vzgcAg=="
+     },
+     {
+      "o": 213516,
+      "d": "HBwC"
+     },
+     {
+      "o": 213568,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 213575,
+      "d": "JWBd"
+     },
+     {
+      "o": 213579,
+      "d": "qUhVATUSLfnb4/e8+g=="
+     },
+     {
+      "o": 213593,
+      "d": "JWBd"
+     },
+     {
+      "o": 213597,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 213615,
+      "d": "v4AOAg=="
+     },
+     {
+      "o": 213632,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 213653,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 213663,
+      "d": "eAYoBtHl9wL84PcR/wHg6veH/RC9IBwC"
+     },
+     {
+      "o": 213688,
+      "d": "RAwC"
+     },
+     {
+      "o": 213692,
+      "d": "EAsC"
+     },
+     {
+      "o": 213761,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 213783,
+      "d": "vTgcAg=="
+     },
+     {
+      "o": 213825,
+      "d": "tQhI"
+     },
+     {
+      "o": 213829,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 213847,
+      "d": "IuP3Ov0BSA=="
+     },
+     {
+      "o": 213855,
+      "d": "eA=="
+     },
+     {
+      "o": 213857,
+      "d": "vQ=="
+     },
+     {
+      "o": 213859,
+      "d": "vwwOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 1812,
+   "name": "ikbc 3MRGB-207",
+   "stock": "1812_v108",
+   "stockSHA256": "ad023c40700387624d68f035e57f35e234bbda051f4184d5b3ff81dbbe5e8c18",
+   "stockVersion": 264,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "843c93703f937851fd28f21439a9e7225bb10c0c2d731ae37c949cf912a3976f",
+    "chunks": [
+     {
+      "o": 66304,
+      "d": "Gw=="
+     },
+     {
+      "o": 66306,
+      "d": "fvw="
+     },
+     {
+      "o": 119174,
+      "d": "DvD7/g=="
+     },
+     {
+      "o": 179200,
+      "d": "ELUHTP8gIHDp9zD86fcu/CB4wAcB1PD3l/zo9yH8EL2aDQI="
+     },
+     {
+      "o": 180097,
+      "d": "IAFJCHBwvWAEAg=="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "8989fe3af1e4bb6d109ef36bca7b7588f180af75998c8931bff30862c76a79ac",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gcAC"
+     },
+     {
+      "o": 66304,
+      "d": "Gw=="
+     },
+     {
+      "o": 66306,
+      "d": "fvw="
+     },
+     {
+      "o": 87188,
+      "d": "FvCU/A=="
+     },
+     {
+      "o": 90082,
+      "d": "FfCt/w=="
+     },
+     {
+      "o": 106588,
+      "d": "iQ=="
+     },
+     {
+      "o": 106718,
+      "d": "EfCv/g=="
+     },
+     {
+      "o": 119174,
+      "d": "DvD7/g=="
+     },
+     {
+      "o": 179200,
+      "d": "ELUHTP8gIHDp9zD86fcu/CB4wAcB1PD3l/zo9yH8EL2aDQI="
+     },
+     {
+      "o": 179264,
+      "d": "BrXn9zX+BCg="
+     },
+     {
+      "o": 179273,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 179279,
+      "d": "vw=="
+     },
+     {
+      "o": 179489,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 179527,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 179555,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 179567,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 179573,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 179585,
+      "d": "4A=="
+     },
+     {
+      "o": 179587,
+      "d": "IAZJ"
+     },
+     {
+      "o": 179591,
+      "d": "vSgcAg=="
+     },
+     {
+      "o": 179596,
+      "d": "CBwC"
+     },
+     {
+      "o": 179600,
+      "d": "iAsC"
+     },
+     {
+      "o": 179604,
+      "d": "TgQC"
+     },
+     {
+      "o": 179608,
+      "d": "cAQC"
+     },
+     {
+      "o": 179612,
+      "d": "bAQC"
+     },
+     {
+      "o": 179616,
+      "d": "YAQC"
+     },
+     {
+      "o": 179648,
+      "d": "D7UESQpoATIKYA+8Ak4DSQ=="
+     },
+     {
+      "o": 179665,
+      "d": "vQ=="
+     },
+     {
+      "o": 179667,
+      "d": "vwwcAg=="
+     },
+     {
+      "o": 179672,
+      "d": "wJgCAb2YAgE="
+     },
+     {
+      "o": 179681,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 179717,
+      "d": "vQ=="
+     },
+     {
+      "o": 179719,
+      "d": "vygcAg=="
+     },
+     {
+      "o": 179724,
+      "d": "DBwC"
+     },
+     {
+      "o": 179776,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 179783,
+      "d": "JWBd"
+     },
+     {
+      "o": 179787,
+      "d": "qUhVATUSLfnb6fcK+w=="
+     },
+     {
+      "o": 179801,
+      "d": "JWBd"
+     },
+     {
+      "o": 179805,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 179823,
+      "d": "v8QNAg=="
+     },
+     {
+      "o": 179840,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 179861,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 179871,
+      "d": "eAYoBtHq93P95/c="
+     },
+     {
+      "o": 179883,
+      "d": "/AHg7vfq+BC9EBwC"
+     },
+     {
+      "o": 179896,
+      "d": "mAsC"
+     },
+     {
+      "o": 179900,
+      "d": "iAsC"
+     },
+     {
+      "o": 179969,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 179991,
+      "d": "vSgcAg=="
+     },
+     {
+      "o": 180032,
+      "d": "D7XKB9IPB0g="
+     },
+     {
+      "o": 180041,
+      "d": "eIEHyQ+RQgTQERw7IA=="
+     },
+     {
+      "o": 180055,
+      "d": "Iun3f/0PvAFIAng="
+     },
+     {
+      "o": 180067,
+      "d": "vVANAg=="
+     },
+     {
+      "o": 180096,
+      "d": "//e+/whwcL1gBAI="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 2049,
+   "name": "kiiboom81",
+   "stock": "2049_v102",
+   "stockSHA256": "916107cb3ec3d15db4b0f42a4b9f14decdd68a505597f4dd1760e3e524146534",
+   "stockVersion": 258,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "ba192650543a088f1084097bb77de241163bcc8c05e40391acb3a2b217d28b8b",
+    "chunks": [
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "UP4="
+     },
+     {
+      "o": 212992,
+      "d": "ELUHTP8gIHDj9+L74/fg+yB4wAcB1O73r/ni9+75EL1WDgI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "fc04788d572b65694f650af84a8512ff49c369b5353b2a552c91c083b0466a19",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gUQD"
+     },
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "UP4="
+     },
+     {
+      "o": 96258,
+      "d": "HPDd/A=="
+     },
+     {
+      "o": 100802,
+      "d": "G/C9/A=="
+     },
+     {
+      "o": 126388,
+      "d": "iQ=="
+     },
+     {
+      "o": 126442,
+      "d": "FfAp+g=="
+     },
+     {
+      "o": 144058,
+      "d": "EfAh+A=="
+     },
+     {
+      "o": 212992,
+      "d": "ELUHTP8gIHDj9+L74/fg+yB4wAcB1O73r/ni9+75EL1WDgI="
+     },
+     {
+      "o": 213056,
+      "d": "BrXh90b6BCg="
+     },
+     {
+      "o": 213065,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 213071,
+      "d": "vw=="
+     },
+     {
+      "o": 213281,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 213319,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 213347,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 213359,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 213365,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 213377,
+      "d": "4A=="
+     },
+     {
+      "o": 213379,
+      "d": "IAZJ"
+     },
+     {
+      "o": 213383,
+      "d": "vTwcAg=="
+     },
+     {
+      "o": 213388,
+      "d": "HBwC"
+     },
+     {
+      "o": 213392,
+      "d": "EAsC"
+     },
+     {
+      "o": 213396,
+      "d": "dgQC"
+     },
+     {
+      "o": 213400,
+      "d": "pAQC"
+     },
+     {
+      "o": 213404,
+      "d": "oAQC"
+     },
+     {
+      "o": 213408,
+      "d": "jQQC"
+     },
+     {
+      "o": 213440,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 213451,
+      "d": "JQ=="
+     },
+     {
+      "o": 213453,
+      "d": "IAa9IBwC"
+     },
+     {
+      "o": 213473,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 213509,
+      "d": "vQ=="
+     },
+     {
+      "o": 213511,
+      "d": "vzwcAg=="
+     },
+     {
+      "o": 213516,
+      "d": "IBwC"
+     },
+     {
+      "o": 213568,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 213575,
+      "d": "JWBd"
+     },
+     {
+      "o": 213579,
+      "d": "qUhVATUSLfnb4/e8+g=="
+     },
+     {
+      "o": 213593,
+      "d": "JWBd"
+     },
+     {
+      "o": 213597,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 213615,
+      "d": "v4AOAg=="
+     },
+     {
+      "o": 213632,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 213653,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 213663,
+      "d": "eAYoBtHl9wL84PcR/wHg6veX/RC9JBwC"
+     },
+     {
+      "o": 213688,
+      "d": "RAwC"
+     },
+     {
+      "o": 213692,
+      "d": "EAsC"
+     },
+     {
+      "o": 213761,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 213783,
+      "d": "vTwcAg=="
+     },
+     {
+      "o": 213825,
+      "d": "tQhI"
+     },
+     {
+      "o": 213829,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 213847,
+      "d": "IuP3Ov0BSA=="
+     },
+     {
+      "o": 213855,
+      "d": "eA=="
+     },
+     {
+      "o": 213857,
+      "d": "vQ=="
+     },
+     {
+      "o": 213859,
+      "d": "vwwOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 2656,
+   "name": "ABKO AO98",
+   "stock": "2656_v104",
+   "stockSHA256": "b341d43e0f128470d57c3198f893c5c3aa3680a7048f535774706a633ed86420",
+   "stockVersion": 260,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "741f3db3c52a87cb084aae3893a4699808e73647e6949fca11cc8bcaa80a8be9",
+    "chunks": [
+     {
+      "o": 66300,
+      "d": "Gw=="
+     },
+     {
+      "o": 66302,
+      "d": "gPk="
+     },
+     {
+      "o": 117520,
+      "d": "DvA2/w=="
+     },
+     {
+      "o": 177664,
+      "d": "ELUHTP8gIHDp98f86ffF/CB4wAcB1PD3Zfzo95D+EL2uDQI="
+     },
+     {
+      "o": 178561,
+      "d": "IAFJCHBwvXwEAg=="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "7e03abe3adaa3f674797c336cd30593869b33a1d4b40fce67ae0ce77c5854005",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gboC"
+     },
+     {
+      "o": 66300,
+      "d": "Gw=="
+     },
+     {
+      "o": 66302,
+      "d": "gPk="
+     },
+     {
+      "o": 85954,
+      "d": "FvD9+w=="
+     },
+     {
+      "o": 88774,
+      "d": "FfA7/w=="
+     },
+     {
+      "o": 105214,
+      "d": "iQ=="
+     },
+     {
+      "o": 105312,
+      "d": "EfBu/g=="
+     },
+     {
+      "o": 117520,
+      "d": "DvA2/w=="
+     },
+     {
+      "o": 177664,
+      "d": "ELUHTP8gIHDp98f86ffF/CB4wAcB1PD3Zfzo95D+EL2uDQI="
+     },
+     {
+      "o": 177728,
+      "d": "BrXo9175BCg="
+     },
+     {
+      "o": 177737,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 177743,
+      "d": "vw=="
+     },
+     {
+      "o": 177953,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 177991,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 178019,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 178031,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 178037,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 178049,
+      "d": "4A=="
+     },
+     {
+      "o": 178051,
+      "d": "IAZJ"
+     },
+     {
+      "o": 178055,
+      "d": "vcgbAg=="
+     },
+     {
+      "o": 178060,
+      "d": "qBsC"
+     },
+     {
+      "o": 178064,
+      "d": "pAsC"
+     },
+     {
+      "o": 178068,
+      "d": "aAQC"
+     },
+     {
+      "o": 178072,
+      "d": "jAQC"
+     },
+     {
+      "o": 178076,
+      "d": "iAQC"
+     },
+     {
+      "o": 178080,
+      "d": "fAQC"
+     },
+     {
+      "o": 178112,
+      "d": "D7UESQpoATIKYA+8Ak8DTQ=="
+     },
+     {
+      "o": 178129,
+      "d": "vQ=="
+     },
+     {
+      "o": 178131,
+      "d": "v6wbAg=="
+     },
+     {
+      "o": 178136,
+      "d": "OJICATWSAgE="
+     },
+     {
+      "o": 178145,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 178181,
+      "d": "vQ=="
+     },
+     {
+      "o": 178183,
+      "d": "v8gbAg=="
+     },
+     {
+      "o": 178188,
+      "d": "rBsC"
+     },
+     {
+      "o": 178240,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 178247,
+      "d": "JWBd"
+     },
+     {
+      "o": 178251,
+      "d": "qUhVATUSLfnb6feh+w=="
+     },
+     {
+      "o": 178265,
+      "d": "JWBd"
+     },
+     {
+      "o": 178269,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 178287,
+      "d": "v9gNAg=="
+     },
+     {
+      "o": 178304,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 178325,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 178335,
+      "d": "eAYoBtHq9xj95/cN/wHg7vc7+RC9sBsC"
+     },
+     {
+      "o": 178360,
+      "d": "tAsC"
+     },
+     {
+      "o": 178364,
+      "d": "pAsC"
+     },
+     {
+      "o": 178433,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 178455,
+      "d": "vcgbAg=="
+     },
+     {
+      "o": 178496,
+      "d": "D7XKB9IPB0g="
+     },
+     {
+      "o": 178505,
+      "d": "eIEHyQ+RQgTQERw7IA=="
+     },
+     {
+      "o": 178519,
+      "d": "Iun3+f0PvAFIAng="
+     },
+     {
+      "o": 178531,
+      "d": "vWQNAg=="
+     },
+     {
+      "o": 178560,
+      "d": "//e+/whwcL18BAI="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 3450,
+   "name": "VolkanoGaming VG-209-BK",
+   "stock": "3450_v103",
+   "stockSHA256": "09595e1b80c03b5fbbb6220f2ac2c4d1981f32c707146a054627c4638a80a3af",
+   "stockVersion": 259,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "b1d496afa2674f0ac6644be532d02a9936b8397dfc8309be192bf6682c7a393e",
+    "chunks": [
+     {
+      "o": 66304,
+      "d": "Gw=="
+     },
+     {
+      "o": 66306,
+      "d": "fvo="
+     },
+     {
+      "o": 118012,
+      "d": "DvBA/w=="
+     },
+     {
+      "o": 178176,
+      "d": "ELUHTP8gIHDp95/76fed+yB4wAcB1PD3Ofzo9xz9EL2iDQI="
+     },
+     {
+      "o": 179073,
+      "d": "IAFJCHBwvWAEAg=="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "c351f4efdef0edacc7a91d940d66f06afcd086d461143ec71c10b697115ce8df",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gbwC"
+     },
+     {
+      "o": 66304,
+      "d": "Gw=="
+     },
+     {
+      "o": 66306,
+      "d": "fvo="
+     },
+     {
+      "o": 85874,
+      "d": "FvAl/Q=="
+     },
+     {
+      "o": 88616,
+      "d": "FvCK+A=="
+     },
+     {
+      "o": 106026,
+      "d": "iQ=="
+     },
+     {
+      "o": 106108,
+      "d": "EfDg/Q=="
+     },
+     {
+      "o": 118012,
+      "d": "DvBA/w=="
+     },
+     {
+      "o": 178176,
+      "d": "ELUHTP8gIHDp95/76fed+yB4wAcB1PD3Ofzo9xz9EL2iDQI="
+     },
+     {
+      "o": 178240,
+      "d": "BrXo91X4BCg="
+     },
+     {
+      "o": 178249,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 178255,
+      "d": "vw=="
+     },
+     {
+      "o": 178465,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 178503,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 178531,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 178543,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 178549,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 178561,
+      "d": "4A=="
+     },
+     {
+      "o": 178563,
+      "d": "IAZJ"
+     },
+     {
+      "o": 178567,
+      "d": "vbQbAg=="
+     },
+     {
+      "o": 178572,
+      "d": "lBsC"
+     },
+     {
+      "o": 178576,
+      "d": "iAsC"
+     },
+     {
+      "o": 178580,
+      "d": "TQQC"
+     },
+     {
+      "o": 178584,
+      "d": "cAQC"
+     },
+     {
+      "o": 178588,
+      "d": "bAQC"
+     },
+     {
+      "o": 178592,
+      "d": "YAQC"
+     },
+     {
+      "o": 178624,
+      "d": "D7UESQpoATIKYA+8Ak8DTQ=="
+     },
+     {
+      "o": 178641,
+      "d": "vQ=="
+     },
+     {
+      "o": 178643,
+      "d": "v5gbAg=="
+     },
+     {
+      "o": 178648,
+      "d": "NpQCAS2UAgE="
+     },
+     {
+      "o": 178657,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 178693,
+      "d": "vQ=="
+     },
+     {
+      "o": 178695,
+      "d": "v7QbAg=="
+     },
+     {
+      "o": 178700,
+      "d": "mBsC"
+     },
+     {
+      "o": 178752,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 178759,
+      "d": "JWBd"
+     },
+     {
+      "o": 178763,
+      "d": "qUhVATUSLfnb6fd5+g=="
+     },
+     {
+      "o": 178777,
+      "d": "JWBd"
+     },
+     {
+      "o": 178781,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 178799,
+      "d": "v8wNAg=="
+     },
+     {
+      "o": 178816,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 178837,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 178847,
+      "d": "eAYoBtHq96385/cK/gHg7vfR+RC9nBsC"
+     },
+     {
+      "o": 178872,
+      "d": "mAsC"
+     },
+     {
+      "o": 178876,
+      "d": "iAsC"
+     },
+     {
+      "o": 178945,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 178967,
+      "d": "vbQbAg=="
+     },
+     {
+      "o": 179008,
+      "d": "D7XKB9IPB0g="
+     },
+     {
+      "o": 179017,
+      "d": "eIEHyQ+RQgTQERw7IA=="
+     },
+     {
+      "o": 179031,
+      "d": "Iun36fwPvAFIAng="
+     },
+     {
+      "o": 179043,
+      "d": "vVgNAg=="
+     },
+     {
+      "o": 179072,
+      "d": "//e+/whwcL1gBAI="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 768,
+   "name": "ROYALAXE L98",
+   "stock": "768_v110_oledv108",
+   "stockSHA256": "fdcf83d2e261bea5467a52e5f5654f9cc490f3bd37c5c563b276091364ed98fa",
+   "stockVersion": 272,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "a92f01ca2f4f70fd097d2912ff70c3e1bb2b094c75dd34d83b2ee53d9173a785",
+    "chunks": [
+     {
+      "o": 66418,
+      "d": "JQ=="
+     },
+     {
+      "o": 66420,
+      "d": "Rfo="
+     },
+     {
+      "o": 219136,
+      "d": "ELUHTP8gIHDh91L+4fdQ/iB4wAcB1Oz3lfzg9zj9EL1SDgI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "815d1370a0005dbe96648644ded711b1588b559f84854f373d79572c4c5294b0",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gVwD"
+     },
+     {
+      "o": 66418,
+      "d": "JQ=="
+     },
+     {
+      "o": 66420,
+      "d": "Rfo="
+     },
+     {
+      "o": 95468,
+      "d": "HvBo+g=="
+     },
+     {
+      "o": 99954,
+      "d": "HfBl+g=="
+     },
+     {
+      "o": 125162,
+      "d": "iQ=="
+     },
+     {
+      "o": 125216,
+      "d": "F/CO+A=="
+     },
+     {
+      "o": 145278,
+      "d": "EvC/+Q=="
+     },
+     {
+      "o": 219136,
+      "d": "ELUHTP8gIHDh91L+4fdQ/iB4wAcB1Oz3lfzg9zj9EL1SDgI="
+     },
+     {
+      "o": 219200,
+      "d": "BrXf90b9BCg="
+     },
+     {
+      "o": 219209,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 219215,
+      "d": "vw=="
+     },
+     {
+      "o": 219425,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 219463,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 219491,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 219503,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 219509,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 219521,
+      "d": "4A=="
+     },
+     {
+      "o": 219523,
+      "d": "IAZJ"
+     },
+     {
+      "o": 219527,
+      "d": "vcQcAg=="
+     },
+     {
+      "o": 219532,
+      "d": "pBwC"
+     },
+     {
+      "o": 219536,
+      "d": "MAsC"
+     },
+     {
+      "o": 219540,
+      "d": "dgQC"
+     },
+     {
+      "o": 219544,
+      "d": "oAQC"
+     },
+     {
+      "o": 219548,
+      "d": "nAQC"
+     },
+     {
+      "o": 219552,
+      "d": "iQQC"
+     },
+     {
+      "o": 219584,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 219595,
+      "d": "JQ=="
+     },
+     {
+      "o": 219597,
+      "d": "IAa9qBwC"
+     },
+     {
+      "o": 219617,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 219653,
+      "d": "vQ=="
+     },
+     {
+      "o": 219655,
+      "d": "v8QcAg=="
+     },
+     {
+      "o": 219660,
+      "d": "qBwC"
+     },
+     {
+      "o": 219712,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 219719,
+      "d": "JWBd"
+     },
+     {
+      "o": 219723,
+      "d": "qUhVATUSLfnb4fcs/Q=="
+     },
+     {
+      "o": 219737,
+      "d": "JWBd"
+     },
+     {
+      "o": 219741,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 219759,
+      "d": "v3wOAg=="
+     },
+     {
+      "o": 219776,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 219797,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 219807,
+      "d": "eAYoBtHj95z93/c6+gHg6Pcy/xC9rBwC"
+     },
+     {
+      "o": 219832,
+      "d": "ZAwC"
+     },
+     {
+      "o": 219836,
+      "d": "MAsC"
+     },
+     {
+      "o": 219905,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 219927,
+      "d": "vcQcAg=="
+     },
+     {
+      "o": 219969,
+      "d": "tQhI"
+     },
+     {
+      "o": 219973,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 219991,
+      "d": "IuL3HfgBSA=="
+     },
+     {
+      "o": 219999,
+      "d": "eA=="
+     },
+     {
+      "o": 220001,
+      "d": "vQ=="
+     },
+     {
+      "o": 220003,
+      "d": "vwgOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 954,
+   "name": "KiiBoom81",
+   "stock": "954_v119",
+   "stockSHA256": "a84c1c9e41cd2b28bf60a953e148cdba508f7635fc67cd32e3938c0e4ab8e040",
+   "stockVersion": 281,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "a167eca30cf7d041189065bfee5a4c5ccb14db681e4f5654719f7ef9c5fd59b7",
+    "chunks": [
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "UP4="
+     },
+     {
+      "o": 212992,
+      "d": "ELUHTP8gIHDj99r74/fY+yB4wAcB1O73p/ni9+b5EL1WDgI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "a66c0970324522ae2c679e63e4950eba8bbaed8e32705598d6158617f953c4c5",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gUQD"
+     },
+     {
+      "o": 66396,
+      "d": "Iw=="
+     },
+     {
+      "o": 66398,
+      "d": "UP4="
+     },
+     {
+      "o": 96242,
+      "d": "HPDl/A=="
+     },
+     {
+      "o": 100788,
+      "d": "G/DE/A=="
+     },
+     {
+      "o": 126336,
+      "d": "iQ=="
+     },
+     {
+      "o": 126390,
+      "d": "FfBD+g=="
+     },
+     {
+      "o": 144042,
+      "d": "EfAp+A=="
+     },
+     {
+      "o": 212992,
+      "d": "ELUHTP8gIHDj99r74/fY+yB4wAcB1O73p/ni9+b5EL1WDgI="
+     },
+     {
+      "o": 213056,
+      "d": "BrXh9z76BCg="
+     },
+     {
+      "o": 213065,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 213071,
+      "d": "vw=="
+     },
+     {
+      "o": 213281,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 213319,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 213347,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 213359,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 213365,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 213377,
+      "d": "4A=="
+     },
+     {
+      "o": 213379,
+      "d": "IAZJ"
+     },
+     {
+      "o": 213383,
+      "d": "vTgcAg=="
+     },
+     {
+      "o": 213388,
+      "d": "GBwC"
+     },
+     {
+      "o": 213392,
+      "d": "EAsC"
+     },
+     {
+      "o": 213396,
+      "d": "dgQC"
+     },
+     {
+      "o": 213400,
+      "d": "pAQC"
+     },
+     {
+      "o": 213404,
+      "d": "oAQC"
+     },
+     {
+      "o": 213408,
+      "d": "jQQC"
+     },
+     {
+      "o": 213440,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 213451,
+      "d": "JQ=="
+     },
+     {
+      "o": 213453,
+      "d": "IAa9HBwC"
+     },
+     {
+      "o": 213473,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 213509,
+      "d": "vQ=="
+     },
+     {
+      "o": 213511,
+      "d": "vzgcAg=="
+     },
+     {
+      "o": 213516,
+      "d": "HBwC"
+     },
+     {
+      "o": 213568,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 213575,
+      "d": "JWBd"
+     },
+     {
+      "o": 213579,
+      "d": "qUhVATUSLfnb4/e0+g=="
+     },
+     {
+      "o": 213593,
+      "d": "JWBd"
+     },
+     {
+      "o": 213597,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 213615,
+      "d": "v4AOAg=="
+     },
+     {
+      "o": 213632,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 213653,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 213663,
+      "d": "eAYoBtHl9/f74PcJ/wHg6vd9/RC9IBwC"
+     },
+     {
+      "o": 213688,
+      "d": "RAwC"
+     },
+     {
+      "o": 213692,
+      "d": "EAsC"
+     },
+     {
+      "o": 213761,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 213783,
+      "d": "vTgcAg=="
+     },
+     {
+      "o": 213825,
+      "d": "tQhI"
+     },
+     {
+      "o": 213829,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 213847,
+      "d": "IuP3N/0BSA=="
+     },
+     {
+      "o": 213855,
+      "d": "eA=="
+     },
+     {
+      "o": 213857,
+      "d": "vQ=="
+     },
+     {
+      "o": 213859,
+      "d": "vwwOAg=="
+     }
+    ]
+   }
+  },
+  {
+   "devID": 957,
+   "name": "Darmoshark Top75",
+   "stock": "957_v113_oledv108",
+   "stockSHA256": "725ae82a92ccf6cb1f02c98e51755e785acb8276358488789a75cb9e3843e3b6",
+   "stockVersion": 275,
+   "appPID": 16405,
+   "bootPID": 16406,
+   "status": "unverified",
+   "testers": 0,
+   "size": 282912,
+   "rescue": {
+    "resultSHA256": "41253068b669f38961c643fda0f89b5170348dae9e9fd943d62e9bd182ec312d",
+    "chunks": [
+     {
+      "o": 66488,
+      "d": "JQ=="
+     },
+     {
+      "o": 66490,
+      "d": "Ivs="
+     },
+     {
+      "o": 219648,
+      "d": "ELUHTP8gIHDh9w7+4fcM/iB4wAcB1Oz35/rg9479EL12DgI="
+     }
+    ]
+   },
+   "full": {
+    "version": 1,
+    "resultSHA256": "3da2c558de10775b61149d33f1e2133d6fe0a047039fc0473087e58020ba5e1f",
+    "chunks": [
+     {
+      "o": 65784,
+      "d": "gV4D"
+     },
+     {
+      "o": 66488,
+      "d": "JQ=="
+     },
+     {
+      "o": 66490,
+      "d": "Ivs="
+     },
+     {
+      "o": 95844,
+      "d": "HvCs+g=="
+     },
+     {
+      "o": 100336,
+      "d": "HfCm+g=="
+     },
+     {
+      "o": 126026,
+      "d": "iQ=="
+     },
+     {
+      "o": 126082,
+      "d": "FvDd/w=="
+     },
+     {
+      "o": 144730,
+      "d": "EvDR+w=="
+     },
+     {
+      "o": 219648,
+      "d": "ELUHTP8gIHDh9w7+4fcM/iB4wAcB1Oz35/rg9479EL12DgI="
+     },
+     {
+      "o": 219712,
+      "d": "BrXf9/H9BCg="
+     },
+     {
+      "o": 219721,
+      "d": "2AcgBr0="
+     },
+     {
+      "o": 219727,
+      "d": "vw=="
+     },
+     {
+      "o": 219937,
+      "d": "tRlLGHg6KCvRGEpYeAEoFdGYeAIoEtjQdwi0//eA/wi8UHcSSA=="
+     },
+     {
+      "o": 219975,
+      "d": "eAUoBNAGKALQBCgB2AcgkHcOSAEhAXDQfwIo"
+     },
+     {
+      "o": 220003,
+      "d": "2QEgmHCQf9hwCEg="
+     },
+     {
+      "o": 220015,
+      "d": "eBhxCUg="
+     },
+     {
+      "o": 220021,
+      "d": "IQFgCEhAIQFgASA="
+     },
+     {
+      "o": 220033,
+      "d": "4A=="
+     },
+     {
+      "o": 220035,
+      "d": "IAZJ"
+     },
+     {
+      "o": 220039,
+      "d": "vVwaAg=="
+     },
+     {
+      "o": 220044,
+      "d": "PBoC"
+     },
+     {
+      "o": 220048,
+      "d": "RAsC"
+     },
+     {
+      "o": 220052,
+      "d": "iAQC"
+     },
+     {
+      "o": 220056,
+      "d": "tAQC"
+     },
+     {
+      "o": 220060,
+      "d": "sAQC"
+     },
+     {
+      "o": 220064,
+      "d": "nQQC"
+     },
+     {
+      "o": 220096,
+      "d": "BrUDSQpoATIKYA=="
+     },
+     {
+      "o": 220107,
+      "d": "JQ=="
+     },
+     {
+      "o": 220109,
+      "d": "IAa9QBoC"
+     },
+     {
+      "o": 220129,
+      "d": "tf/3nf8DtAdLGng6KgjRBkoSaBpyEgpachIKmnISCtpyA7w="
+     },
+     {
+      "o": 220165,
+      "d": "vQ=="
+     },
+     {
+      "o": 220167,
+      "d": "v1waAg=="
+     },
+     {
+      "o": 220172,
+      "d": "QBoC"
+     },
+     {
+      "o": 220224,
+      "d": "MLWFsApM"
+     },
+     {
+      "o": 220231,
+      "d": "JWBd"
+     },
+     {
+      "o": 220235,
+      "d": "qUhVATUSLfnb4ffo/A=="
+     },
+     {
+      "o": 220249,
+      "d": "JWBd"
+     },
+     {
+      "o": 220253,
+      "d": "qUldCENgVQE1Ei332wWwML0="
+     },
+     {
+      "o": 220271,
+      "d": "v6AOAg=="
+     },
+     {
+      "o": 220288,
+      "d": "ELUMSQh4ASJQQAhwwwcO0AlIgH0="
+     },
+     {
+      "o": 220309,
+      "d": "KAzR//fS/wdI"
+     },
+     {
+      "o": 220319,
+      "d": "eAYoBtHj93j93/eb+gHg6Pfi/xC9RBoC"
+     },
+     {
+      "o": 220344,
+      "d": "eAwC"
+     },
+     {
+      "o": 220348,
+      "d": "RAsC"
+     },
+     {
+      "o": 220417,
+      "d": "tf/3bf8DtANLGng6KgHRASIacwO8"
+     },
+     {
+      "o": 220439,
+      "d": "vVwaAg=="
+     },
+     {
+      "o": 220481,
+      "d": "tQhI"
+     },
+     {
+      "o": 220485,
+      "d": "eIEHyQ/iB9IPkUIE0BEcOyA="
+     },
+     {
+      "o": 220503,
+      "d": "IuL3zvgBSA=="
+     },
+     {
+      "o": 220511,
+      "d": "eA=="
+     },
+     {
+      "o": 220513,
+      "d": "vQ=="
+     },
+     {
+      "o": 220515,
+      "d": "vywOAg=="
+     }
+    ]
+   }
+  }
+ ]
+}

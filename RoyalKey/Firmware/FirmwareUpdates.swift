@@ -112,17 +112,22 @@ enum StockFirmware {
         return base.appendingPathComponent("RoyalKey/原厂固件", isDirectory: true)
     }
 
-    static func cached(_ fw: ImprovedFirmware) -> FirmwareImage? {
-        let url = cacheDir.appendingPathComponent(fw.stockName)
+    static func cached(_ fw: ImprovedFirmware) -> FirmwareImage? { cached(name: fw.stockName, sha256: fw.stockSHA256) }
+
+    static func cached(name: String, sha256: String) -> FirmwareImage? {
+        let url = cacheDir.appendingPathComponent(name)
         guard let data = try? Data(contentsOf: url), let img = try? FirmwareImage(fileData: data),
-              img.sha256 == fw.stockSHA256 else { return nil }
+              img.sha256 == sha256 else { return nil }
         return img
     }
 
     /// 先用缓存，没有再下载。下载的内容核对 SHA-256 后才写进缓存
-    static func load(_ fw: ImprovedFirmware) async throws -> FirmwareImage {
-        if let img = cached(fw) { return img }
-        var req = URLRequest(url: server.appendingPathComponent(fw.stockName), timeoutInterval: 60)
+    static func load(_ fw: ImprovedFirmware) async throws -> FirmwareImage { try await load(name: fw.stockName, sha256: fw.stockSHA256) }
+
+    /// 按厂商服务器上的文件名取原厂固件（raw deflate，或带屏幕型号的 zip），解开后 SHA-256 必须对得上
+    static func load(name: String, sha256: String) async throws -> FirmwareImage {
+        if let img = cached(name: name, sha256: sha256) { return img }
+        var req = URLRequest(url: server.appendingPathComponent(name), timeoutInterval: 60)
         req.setValue("RoyalKey", forHTTPHeaderField: "User-Agent")
         let data: Data
         do {
@@ -136,9 +141,9 @@ enum StockFirmware {
         } catch {
             throw FirmwareUpdateError.stockDownload(error.localizedDescription)
         }
-        guard let img = try? FirmwareImage(fileData: data), img.sha256 == fw.stockSHA256 else { throw FirmwareUpdateError.stockMismatch }
+        guard let img = try? FirmwareImage(fileData: data), img.sha256 == sha256 else { throw FirmwareUpdateError.stockMismatch }
         try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
-        try? data.write(to: cacheDir.appendingPathComponent(fw.stockName), options: .atomic)
+        try? data.write(to: cacheDir.appendingPathComponent(name), options: .atomic)
         return img
     }
 

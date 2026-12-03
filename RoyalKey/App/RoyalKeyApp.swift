@@ -44,7 +44,16 @@ enum Page: String, CaseIterable, Identifiable {
     case performance = "性能"
     case settings = "设置"
     case firmware = "固件"
+    case communityTest = "社区测试"
     var id: Self { self }
+
+    /// 侧栏里显示哪些页：社区测试只在固件页打开“实验性固件”后出现
+    static var visible: [Page] {
+        allCases.filter { $0 != .communityTest || UserDefaults.standard.bool(forKey: "experimentalFirmware") }
+    }
+
+    /// 不连键盘、或者连的是别家键盘也能用的页
+    var worksWithoutY98: Bool { self == .firmware || self == .communityTest }
 
     var icon: String {
         switch self {
@@ -55,6 +64,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .performance: "gauge.with.dots.needle.67percent"
         case .settings: "slider.horizontal.3"
         case .firmware: "memorychip"
+        case .communityTest: "testtube.2"
         }
     }
 
@@ -67,6 +77,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .performance: "扫描率、回报率和按键抖动"
         case .settings: "按键选项、回报率、休眠"
         case .firmware: "增强固件：更快的扫键和回报、救砖"
+        case .communityTest: "帮别家同芯片键盘验证增强固件"
         }
     }
 }
@@ -85,6 +96,10 @@ struct ContentView: View {
                 // 固件页不连键盘也要能进（救砖、刷机过程中键盘会断开重连）
                 if router.page == .firmware {
                     FirmwareView()
+                } else if router.page == .communityTest {
+                    CommunityTestView()
+                } else if store.isConnected, store.isForeign {
+                    ForeignKeyboardView()
                 } else {
                 switch store.status {
                 case .searching: SearchingView()
@@ -100,6 +115,7 @@ struct ContentView: View {
                         case .performance: PerformanceView()
                         case .settings: SettingsView()
                         case .firmware: FirmwareView()
+                        case .communityTest: CommunityTestView()
                         }
                     }
                     .transition(.opacity)
@@ -110,7 +126,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .windowBackgroundColor))
             .navigationTitle(router.page.rawValue)
-            .navigationSubtitle(store.isConnected || router.page == .firmware ? router.page.subtitle : "")
+            .navigationSubtitle(store.isConnected || router.page.worksWithoutY98 ? router.page.subtitle : "")
             .toolbar { MainToolbar() }
             .overlay(alignment: .bottom) { StatusOverlay() }
         }
@@ -148,6 +164,7 @@ private struct Sidebar: View {
     @Environment(Router.self) private var router
     @State private var renaming: UInt8?
     @State private var newName = ""
+    @AppStorage("experimentalFirmware") private var experimental = false
 
     var body: some View {
         @Bindable var router = router
@@ -157,12 +174,13 @@ private struct Sidebar: View {
                 .selectionDisabled()
 
             Section("功能") {
-                ForEach(Page.allCases) { p in
+                let _ = experimental
+                ForEach(Page.visible) { p in
                     Label(p.rawValue, systemImage: p.icon).tag(p)
                 }
             }
 
-            if store.isConnected {
+            if store.isConnected, !store.isForeign {
                 Section("配置档") {
                     let _ = store.profileNamesVersion
                     ForEach(0..<KeyboardStore.profileCount, id: \.self) { p in
@@ -377,6 +395,31 @@ private struct LoadingView: View {
     }
 }
 
+/// 连着的不是御斧 Y98 / D98：别的页面的设置格式对不上，不显示，指到社区测试
+private struct ForeignKeyboardView: View {
+    @Environment(KeyboardStore.self) private var store
+    @Environment(Router.self) private var router
+    @AppStorage("experimentalFirmware") private var experimental = false
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("这不是御斧 Y98 / D98", systemImage: "keyboard.badge.ellipsis")
+        } description: {
+            if let m = store.experimentalModel {
+                Text("连着的是 \(m.name)（设备号 \(String(m.devID))）。它的设置格式和御斧不一样，这里不读也不改它的设置。\n它在社区测试名单里：可以帮忙在真机上验证移植过去的增强固件。"
+                     + (experimental ? "" : "\n要参与，先到“固件”页打开“实验性固件（社区测试）”。"))
+            } else {
+                Text("连着的键盘设备号是 \(store.deviceID.map(String.init) ?? "未知")。它的设置格式和御斧不一样，这里不读也不改它的设置。")
+            }
+        } actions: {
+            if store.experimentalModel != nil {
+                Button(experimental ? "去社区测试" : "去固件页") { router.page = experimental ? .communityTest : .firmware }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
 private struct FailedView: View {
     let message: String
     @Environment(KeyboardStore.self) private var store
@@ -417,7 +460,7 @@ struct AppCommands: Commands {
             }
         }
         CommandGroup(after: .sidebar) {
-            ForEach(Array(Page.allCases.enumerated()), id: \.element) { i, p in
+            ForEach(Array(Page.visible.enumerated()), id: \.element) { i, p in
                 Button(p.rawValue) { router.page = p }
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
             }

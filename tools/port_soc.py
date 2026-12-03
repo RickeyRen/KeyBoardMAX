@@ -898,6 +898,7 @@ def main():
     paths['stock'] = args[1]
 
     emus = [('emu_soc_backdoor', [paths['soc']]),
+            ('emu_soc_backdoor', [paths['s1']]),          # 只加救砖入口的那一版（社区测试第 2 阶段刷的）
             ('emu_soc_scanstat', [paths['soc']] + (['--flags=' + ','.join(profile['_busy_flags'])]
                                                     if '_busy_flags' in profile else [])),
             ('emu_soc_fastscan', [paths['s4'], paths['s3']]),
