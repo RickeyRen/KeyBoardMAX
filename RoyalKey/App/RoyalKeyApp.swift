@@ -9,7 +9,7 @@ struct RoyalKeyApp: App {
 
     var body: some Scene {
         // 单窗口：所有窗口都对应同一把键盘，多开没有意义
-        Window("御斧键盘", id: "main") {
+        Window("KeyBoardMAX", id: "main") {
             ContentView()
                 .environment(store)
                 .environment(router)
@@ -23,13 +23,25 @@ struct RoyalKeyApp: App {
 
 /// 页面切换和弹窗状态，菜单命令也要能改
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// 同一个 Bundle ID 只留一个实例：两个实例会抢同一把键盘的 HID 接口（改名前装的“御斧键盘.app”和现在的
+    /// KeyBoardMAX.app 也是同一个 Bundle ID）。已经有一个在跑就把它叫到前面，自己退出
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let me = ProcessInfo.processInfo.processIdentifier
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,   // 跑单元测试时的宿主
+              let id = Bundle.main.bundleIdentifier,
+              let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { $0.processIdentifier != me })
+        else { return }
+        other.activate()
+        exit(0)
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
 @MainActor
 @Observable
 final class Router {
-    /// 开发调试：`open 御斧键盘.app --args -startPage 按键测试` 直接打开某一页
+    /// 开发调试：`open KeyBoardMAX.app --args -startPage 按键测试` 直接打开某一页
     var page: Page = UserDefaults.standard.string(forKey: "startPage").flatMap(Page.init(rawValue:)) ?? .lighting
     var exporting: BackupDocument?
     var importing = false

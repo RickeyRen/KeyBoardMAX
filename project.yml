@@ -23,12 +23,12 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.renjiawei.royalkey
-        PRODUCT_NAME: 御斧键盘
+        PRODUCT_NAME: KeyBoardMAX
         PRODUCT_MODULE_NAME: RoyalKey
-        MARKETING_VERSION: "0.3.0"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "0.3.1"
+        CURRENT_PROJECT_VERSION: "4"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: 御斧键盘
+        INFOPLIST_KEY_CFBundleDisplayName: KeyBoardMAX
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         ENABLE_APP_SANDBOX: NO
@@ -45,7 +45,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.renjiawei.royalkey.tests
         GENERATE_INFOPLIST_FILE: YES
         BUNDLE_LOADER: "$(TEST_HOST)"
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/御斧键盘.app/Contents/MacOS/御斧键盘"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/KeyBoardMAX.app/Contents/MacOS/KeyBoardMAX"
 schemes:
   RoyalKey:
     build:

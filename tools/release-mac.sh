@@ -9,7 +9,7 @@
 #   NOTARY_KEY      AuthKey_XXXX.p8 的路径
 #   NOTARY_KEY_ID   密钥 ID
 #   NOTARY_ISSUER   Issuer ID
-# 输出：$OUT/release-<版本>/御斧键盘-<版本>.dmg（OUT 默认在 DerivedData 下面，不在仓库里）
+# 输出：$OUT/release-<版本>/KeyBoardMAX-<版本>.dmg（OUT 默认在 DerivedData 下面，不在仓库里）
 set -euo pipefail
 
 notes=""
@@ -17,7 +17,7 @@ if [[ ${1:-} == --publish ]]; then
   notes=${2:?"--publish 后面写这一版的更新说明"}
 fi
 REPO=RickeyRen/KeyBoardMAX
-NAME=御斧键盘
+NAME=KeyBoardMAX
 
 cd "$(dirname "$0")/.."
 : "${NOTARY_KEY:?set NOTARY_KEY to the .p8 file}" "${NOTARY_KEY_ID:?set NOTARY_KEY_ID}" "${NOTARY_ISSUER:?set NOTARY_ISSUER}"
@@ -26,7 +26,7 @@ version=$(awk -F'"' '/MARKETING_VERSION/ {print $2; exit}' project.yml)
 build=$(awk -F'"' '/CURRENT_PROJECT_VERSION/ {print $2; exit}' project.yml)
 dir="$OUT/release-$version"
 app="$dir/$NAME.app"
-dmg="$dir/KeyBoardMAX-$version.dmg"   # GitHub 附件名不认中文
+dmg="$dir/$NAME-$version.dmg"
 notary=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
 
 step() { print -P "%B==> $1%b" }
@@ -79,6 +79,7 @@ info=$(codesign -dvv "$app" 2>&1)
 
 step "试启动"
 pkill -f "MacOS/$NAME" 2>/dev/null && sleep 1 || true   # 两个实例会抢键盘
+pkill -f "MacOS/御斧键盘" 2>/dev/null && sleep 1 || true   # 改名前的版本
 "$app/Contents/MacOS/$NAME" >/dev/null 2>&1 &
 pid=$!
 sleep 6
@@ -116,5 +117,5 @@ if [[ -n $notes ]]; then
   step "发布到 GitHub Releases"
   git push -q https://github.com/$REPO.git HEAD:main
   gh release create "v$version" "$dmg" "$dmg.sha256" --repo $REPO --target "$(git rev-parse HEAD)" \
-    --title "御斧键盘 $version" --notes "$notes"
+    --title "KeyBoardMAX $version" --notes "$notes"
 fi

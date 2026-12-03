@@ -1,4 +1,4 @@
-# KeyBoardMAX（御斧键盘）
+# KeyBoardMAX
 
 ROYALAXE（御斧）Y98 / D98 键盘的第三方 macOS 原生驱动（SwiftUI），用来替代原厂的 Electron 驱动；附带一套改进过的键盘固件，以及把这套改进移植到同芯片别家键盘的工具。
 
@@ -7,6 +7,8 @@ ROYALAXE（御斧）Y98 / D98 键盘的第三方 macOS 原生驱动（SwiftUI）
 ## 下载
 
 到 [Releases](https://github.com/RickeyRen/KeyBoardMAX/releases) 下载 DMG（Developer ID 签名、Apple 公证过），拖进「应用程序」即可。需要 macOS 14 或更新。系统提示要「输入监控」权限时，到「系统设置 → 隐私与安全性 → 输入监控」里允许它。
+
+0.3.0 里 App 还叫「御斧键盘」，装新版后把旧的那个删掉就行（设置和授权都会保留）。
 
 ## 功能
 
