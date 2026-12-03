@@ -110,6 +110,12 @@ final class ExperimentalFirmwareTests: XCTestCase {
         XCTAssertTrue(text.contains("| 设备号 | 2656 |"))
         XCTAssertTrue(text.contains("999 Hz"))
         XCTAssertTrue(text.contains("第一次按住 Esc 没进去"))
+        let url = try XCTUnwrap(CommunityTests.issueURL(text))
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(url.host, "github.com")
+        XCTAssertEqual(items.first { $0.name == "title" }?.value, "社区测试报告：ABKO AO98")
+        XCTAssertEqual(items.first { $0.name == "body" }?.value, text)
+        XCTAssertLessThan(url.absoluteString.count, 8000, "GitHub 的 URL 长度有上限")
     }
 
     /// 拼一个最简单的 zip（本地文件头 + 中央目录 + 结束记录）

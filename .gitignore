@@ -2,5 +2,7 @@
 .DS_Store
 build/
 xcuserdata/
-原厂驱动解包/company/
+原厂驱动解包/
 firmware/stock/
+*.bin
+*.raw

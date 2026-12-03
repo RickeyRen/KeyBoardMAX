@@ -159,6 +159,17 @@ enum CommunityTests {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: CommunityTestRecord].self, from: $0) } ?? [:]
     }
 
+    static let repository = URL(string: "https://github.com/RickeyRen/royalkey")!
+
+    /// 在公开仓库里新建一个填好报告的 issue（用户在浏览器里看过再提交）
+    static func issueURL(_ report: String) -> URL? {
+        let title = report.split(separator: "\n").first.map { $0.replacingOccurrences(of: "## ", with: "") } ?? "社区测试报告"
+        var c = URLComponents(url: repository.appendingPathComponent("issues/new"), resolvingAgainstBaseURL: false)
+        c?.queryItems = [URLQueryItem(name: "title", value: title), URLQueryItem(name: "labels", value: "community-test"),
+                         URLQueryItem(name: "body", value: report)]
+        return c?.url
+    }
+
     /// 给维护者的测试报告（Markdown）。只有键盘型号、固件和测试结果，不带任何个人信息
     static func report(_ m: ExperimentalModel, _ r: CommunityTestRecord, driver: String, os: String) -> String {
         let f = ISO8601DateFormatter()

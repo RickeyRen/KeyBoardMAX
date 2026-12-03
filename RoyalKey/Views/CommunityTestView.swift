@@ -316,7 +316,7 @@ struct CommunityTestView: View {
     private var reportSheet: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("测试报告").font(.title3.weight(.semibold))
-            Text("只有键盘型号、固件版本和测试结果，没有个人信息。把“手动检查”那几项勾上、补充说明后，发给维护者（项目公开后在仓库里提交）。")
+            Text("只有键盘型号、固件版本和测试结果，没有个人信息。把“手动检查”那几项勾上、补充说明后，点“到 GitHub 提交”会在浏览器里打开一个填好的 issue，看过再提交；没有 GitHub 账号就存成文件发给维护者。")
                 .font(.callout).foregroundStyle(.secondary)
             ScrollView {
                 Text(report ?? "").font(.system(.caption, design: .monospaced)).textSelection(.enabled)
@@ -330,6 +330,9 @@ struct CommunityTestView: View {
                     store.showToast("测试报告已拷贝")
                 }
                 Button("存成文件…") { exporting = true }
+                if let url = CommunityTests.issueURL(report ?? "") {
+                    Link("到 GitHub 提交…", destination: url)
+                }
                 Spacer()
                 Button("关闭") { report = nil }.keyboardShortcut(.cancelAction)
             }
