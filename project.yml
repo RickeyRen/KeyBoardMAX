@@ -26,8 +26,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.renjiawei.royalkey
         PRODUCT_NAME: KeyBoardMAX
         PRODUCT_MODULE_NAME: RoyalKey
-        MARKETING_VERSION: "0.3.3"
-        CURRENT_PROJECT_VERSION: "6"
+        MARKETING_VERSION: "0.3.4"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: KeyBoardMAX
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities

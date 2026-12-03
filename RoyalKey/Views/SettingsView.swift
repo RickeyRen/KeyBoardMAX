@@ -81,9 +81,10 @@ struct SettingsView: View {
                 LabeledContent("通信方式", value: "USB HID Feature 报告，不需要后台进程")
                 LabeledContent {
                     HStack(spacing: 10) {
-                        Text(InputMonitoring.shared.granted ? "已开启" : "未开启")
-                            .foregroundStyle(InputMonitoring.shared.granted ? .green : .secondary)
-                        if !InputMonitoring.shared.granted { InputMonitoringButtons().controlSize(.small) }
+                        let im = InputMonitoring.shared
+                        Text(im.usable ? "已开启" : im.granted ? "已开启，未生效" : "未开启")
+                            .foregroundStyle(im.usable ? .green : im.granted ? .orange : .secondary)
+                        if !im.usable { InputMonitoringButton(title: im.granted ? "修复…" : "开启…").controlSize(.small) }
                     }
                 } label: {
                     Text("输入监控")

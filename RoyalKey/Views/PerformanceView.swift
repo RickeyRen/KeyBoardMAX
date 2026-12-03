@@ -5,7 +5,6 @@ import Charts
 struct PerformanceView: View {
     @Environment(KeyboardStore.self) private var store
     @State private var monitor = PerformanceMonitor()
-    private var access: HIDKeyListener.Access { InputMonitoring.shared.access }
 
     var body: some View {
         ScrollView {
@@ -21,9 +20,13 @@ struct PerformanceView: View {
                                tint: .accentColor)
                 }
 
-                if access != .granted {
-                    Label("回报率实测和抖动检测要读这把键盘的原始信号，需要“输入监控”权限（概览页、按键测试页、设置页都能开启）。扫描率不受影响。",
-                          systemImage: "lock.shield")
+                if !InputMonitoring.shared.usable {
+                    HStack(spacing: 12) {
+                        Label("回报率实测和抖动检测要读这把键盘的原始信号，需要“输入监控”权限。扫描率不受影响。",
+                              systemImage: "lock.shield")
+                        Spacer(minLength: 8)
+                        InputMonitoringButton(title: InputMonitoring.shared.granted ? "修复…" : "开启…").controlSize(.small)
+                    }
                         .font(.callout)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)

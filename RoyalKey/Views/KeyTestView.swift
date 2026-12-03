@@ -12,7 +12,6 @@ struct KeyTestView: View {
     @State private var last: [(name: String, time: Date)] = []
     @State private var monitor: Any?
     @State private var listener = HIDKeyListener()
-    private var access: HIDKeyListener.Access { InputMonitoring.shared.access }
     /// Fn 本身不发给电脑；按下 Fn+多媒体键时键盘会发多媒体码，借此算 Fn 测过。
     /// 打了 FN 通知补丁的固件会直接报告 FN 按下 / 松开
     @State private var fnTested = 0
@@ -22,7 +21,7 @@ struct KeyTestView: View {
     @State private var celebrateStart: Date?
     @State private var celebrations = 0
 
-    private var useHID: Bool { access == .granted }
+    private var useHID: Bool { InputMonitoring.shared.usable }
     private func isFn(_ k: KeyboardLayout.Key) -> Bool { k.hid == 0 && k.name == "FN" }
     private var testable: [KeyboardLayout.Key] { store.layout.keys.filter { $0.hid != 0 || (useHID && isFn($0)) } }
     private func isTested(_ k: KeyboardLayout.Key) -> Bool { isFn(k) ? fnTested > 0 : tested.contains(k.hid) }
@@ -141,7 +140,7 @@ struct KeyTestView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("没有“输入监控”权限，只能收到系统转交给本窗口的按键：Fn、F11 这类被系统快捷键占用的键和 Num Lock 测不到（键盘图上标着“需权限”）。开启后直接读取这把键盘的信号。")
                         .font(.caption).foregroundStyle(.secondary)
-                    InputMonitoringButtons()
+                    InputMonitoringButton(title: InputMonitoring.shared.granted ? "权限已开但没生效，修复…" : "开启输入监控…")
                         .controlSize(.small)
                 }
                 .padding(10)

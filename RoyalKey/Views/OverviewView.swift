@@ -37,7 +37,7 @@ struct OverviewView: View {
                     }
                 }
 
-                if !im.granted && !hideInputMonitoringCard {
+                if !im.usable && !hideInputMonitoringCard {
                     inputMonitoringCard
                 }
 
@@ -66,7 +66,7 @@ struct OverviewView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
-            InputMonitoringButtons(prominent: true)
+            InputMonitoringButton(title: "开启…", prominent: true)
             Button("不需要") { hideInputMonitoringCard = true }
                 .help("以后可以在设置页的“关于”里开启")
         }

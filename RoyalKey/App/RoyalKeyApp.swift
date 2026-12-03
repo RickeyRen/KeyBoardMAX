@@ -100,6 +100,7 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var router = router
+        @Bindable var im = InputMonitoring.shared
         NavigationSplitView {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 280)
@@ -148,6 +149,7 @@ struct ContentView: View {
             if case .success = result { store.showToast("配置已备份") }
             router.exporting = nil
         }
+        .sheet(isPresented: $im.showGuide) { PermissionGuideView() }
         .fileImporter(isPresented: $router.importing, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()
