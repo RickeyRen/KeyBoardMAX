@@ -26,7 +26,7 @@ version=$(awk -F'"' '/MARKETING_VERSION/ {print $2; exit}' project.yml)
 build=$(awk -F'"' '/CURRENT_PROJECT_VERSION/ {print $2; exit}' project.yml)
 dir="$OUT/release-$version"
 app="$dir/$NAME.app"
-dmg="$dir/$NAME-$version.dmg"
+dmg="$dir/KeyBoardMAX-$version.dmg"   # GitHub 附件名不认中文
 notary=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
 
 step() { print -P "%B==> $1%b" }
