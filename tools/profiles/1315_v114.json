@@ -1,0 +1,8 @@
+{
+  "_说明": "KiiBoom980（设备号 1315，USB 3151:4015）原厂固件 1315_v114 的移植配置。地址全部由 tools/port_soc.py 自动推出；仿真全部通过，未实机验证。",
+  "name": "KiiBoom980",
+  "dev_id": 1315,
+  "stock": "1315_v114",
+  "stock_sha256": "340002122fedb6ff6a76d981c59aa34cce26933d0f124af41377c430bbb3762b",
+  "version": 1
+}

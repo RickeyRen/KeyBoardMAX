@@ -1,0 +1,8 @@
+{
+  "_说明": "Keydous NJ87（设备号 1151，USB 3151:4015）原厂固件 1151_v118 的移植配置。地址全部由 tools/port_soc.py 自动推出；仿真全部通过，未实机验证。",
+  "name": "Keydous NJ87",
+  "dev_id": 1151,
+  "stock": "1151_v118",
+  "stock_sha256": "a1e4e7e32edea7f6c12aaeb2da0ae0806845009d6e39ea6f9661f61f09cfe42b",
+  "version": 1
+}

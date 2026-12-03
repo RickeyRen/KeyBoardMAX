@@ -1,0 +1,8 @@
+{
+  "_说明": "kiiboom81（设备号 2049，USB 3151:4015）原厂固件 2049_v102 的移植配置。地址全部由 tools/port_soc.py 自动推出；仿真全部通过，未实机验证。",
+  "name": "kiiboom81",
+  "dev_id": 2049,
+  "stock": "2049_v102",
+  "stock_sha256": "916107cb3ec3d15db4b0f42a4b9f14decdd68a505597f4dd1760e3e524146534",
+  "version": 1
+}

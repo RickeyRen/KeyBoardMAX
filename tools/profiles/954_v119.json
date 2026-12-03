@@ -1,0 +1,8 @@
+{
+  "_说明": "KiiBoom81（设备号 954，USB 3151:4015）原厂固件 954_v119 的移植配置。地址全部由 tools/port_soc.py 自动推出；仿真全部通过，未实机验证。",
+  "name": "KiiBoom81",
+  "dev_id": 954,
+  "stock": "954_v119",
+  "stock_sha256": "a84c1c9e41cd2b28bf60a953e148cdba508f7635fc67cd32e3938c0e4ab8e040",
+  "version": 1
+}

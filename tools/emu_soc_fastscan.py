@@ -50,7 +50,7 @@ def period(image):
     mu = mk(image)
     mu.reg_write(UC_ARM_REG_R0, 96_000_000); mu.reg_write(UC_ARM_REG_R1, 2)
     mu.reg_write(UC_ARM_REG_SP, 0x2F000); mu.reg_write(UC_ARM_REG_LR, STOP | 1)
-    mu.emu_start(0x101E5CA | 1, 0x101E5E0, count=100000)
+    mu.emu_start((fs.PERIOD - 0x10) | 1, fs.PERIOD + 6, count=100000)   # 定时器 2 设置函数开头 → 算完周期
     return mu.reg_read(UC_ARM_REG_R0)
 check('timer2 period (ref)', period(ref), 192000)
 check('timer2 period (new)', period(img), 96000)
@@ -61,13 +61,24 @@ check('vector -> W', struct.unpack('<I', img[fs.VEC - B:fs.VEC - B + 4])[0], fs.
 
 # 3. 包装奇偶交替：每两次中断调一次原处理，每次都扫键；标志初值任意。
 #    有线模式下只扫键的那次还要处理按键 + 发送；无线模式不处理；按次数计时的函数只在原处理里跑
-MACRO, DELAYKEY = 0x1016EDC, 0x10195D4
+def bl_target(image, at):
+    b = image[at - B:at - B + 4]
+    if len(b) < 4 or (b[1] & 0xF8) != 0xF0 or (b[3] & 0xD0) != 0xD0:
+        return None
+    hi, lo = b[0] | b[1] << 8, b[2] | b[3] << 8
+    s_ = hi >> 10 & 1
+    off = s_ << 24 | (1 - ((lo >> 13 & 1) ^ s_)) << 23 | (1 - ((lo >> 11 & 1) ^ s_)) << 22 | (hi & 0x3FF) << 12 | (lo & 0x7FF) << 1
+    return at + 4 + off - (s_ << 25)
+
+# 原厂定时器中断里调用的其他函数（宏播放、延时按键、各计时器……）：只扫键的那次一个都不许调
+OTHER = {t for k in range(0, 0x100, 2) if (t := bl_target(ref, fs.ISR + k)) and t not in (fs.SCAN, fs.KEYS, fs.SEND)}
 def ticks(toggle0, n, sleep=0, mode=6):
     mu = mk(img)
     mu.mem_write(fs.TOGGLE, bytes([toggle0]))
     mu.mem_write(fs.SLEEP + 0x16, bytes([sleep]))
     mu.mem_write(fs.MODE, bytes([mode]))
-    names = {fs.ISR: 'isr', fs.SCAN: 'scan', fs.KEYS: 'keys', fs.SEND: 'send', MACRO: 'macro', DELAYKEY: 'delay'}
+    names = {fs.ISR: 'isr', fs.SCAN: 'scan', fs.KEYS: 'keys', fs.SEND: 'send'}
+    names.update({a: 'other' for a in OTHER})
     hits = dict.fromkeys(names.values(), 0)
     def hook(uc, addr, size, _):
         hits[names[addr]] += 1
@@ -75,13 +86,14 @@ def ticks(toggle0, n, sleep=0, mode=6):
             uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
     for addr in names: mu.hook_add(UC_HOOK_CODE, hook, begin=addr, end=addr + 1)
     ok = all(call(mu, fs.CAVE_W) for _ in range(n))
-    return tuple(hits[k] for k in ('isr', 'scan', 'keys', 'send', 'macro', 'delay')) + (ok,)
+    return tuple(hits[k] for k in ('isr', 'scan', 'keys', 'send', 'other')) + (ok,)
+check(f'original ISR calls other functions ({len(OTHER)})', len(OTHER) >= 3, True)
 for t0 in (0x00, 0x01, 0xFF, 0x7A):
-    check(f'wired, toggle init {t0:#04x}: 8 ticks -> isr/scan/keys/send/macro/delay',
-          ticks(t0, 8), (4, 4, 4, 4, 0, 0, True))
+    check(f'wired, toggle init {t0:#04x}: 8 ticks -> isr/scan/keys/send/other',
+          ticks(t0, 8), (4, 4, 4, 4, 0, True))
 for m in (5, 0, 2):
-    check(f'wireless mode {m}: odd ticks only scan', ticks(0, 8, mode=m), (4, 4, 0, 0, 0, 0, True))
-check('sleeping: odd ticks do nothing', ticks(0, 8, sleep=1), (4, 0, 0, 0, 0, 0, True))
+    check(f'wireless mode {m}: odd ticks only scan', ticks(0, 8, mode=m), (4, 4, 0, 0, 0, True))
+check('sleeping: odd ticks do nothing', ticks(0, 8, sleep=1), (4, 0, 0, 0, 0, True))
 
 # 3b. 端到端：有线、只扫键的那次中断里，一个待处理的按下直接进键盘报告并清掉 changed
 def odd_tick_press(mode):

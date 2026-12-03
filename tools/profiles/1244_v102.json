@@ -1,0 +1,8 @@
+{
+  "_说明": "凯酷 KC75 pro（设备号 1244，USB 3151:4015）原厂固件 1244_v102 的移植配置。地址全部由 tools/port_soc.py 自动推出；仿真全部通过，未实机验证。",
+  "name": "凯酷 KC75 pro",
+  "dev_id": 1244,
+  "stock": "1244_v102",
+  "stock_sha256": "9f20bc3fe85e79270ea092cd3b7fd5d3b86db9a6d4595fceb64d8675e1e95642",
+  "version": 1
+}

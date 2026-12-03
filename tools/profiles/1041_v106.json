@@ -1,0 +1,8 @@
+{
+  "_说明": "KiiBoom Phantom 68（设备号 1041，USB 3151:4015）原厂固件 1041_v106 的移植配置。地址全部由 tools/port_soc.py 自动推出；仿真全部通过，未实机验证。",
+  "name": "KiiBoom Phantom 68",
+  "dev_id": 1041,
+  "stock": "1041_v106",
+  "stock_sha256": "d08268ea2181bfcfeb4f69785e89b70619571ddb3bb094b85ba0575dd2d00795",
+  "version": 1
+}
