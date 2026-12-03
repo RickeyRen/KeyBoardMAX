@@ -1,8 +1,12 @@
-# 御斧键盘（RoyalKey）
+# KeyBoardMAX（御斧键盘）
 
 ROYALAXE（御斧）Y98 / D98 键盘的第三方 macOS 原生驱动（SwiftUI），用来替代原厂的 Electron 驱动；附带一套改进过的键盘固件，以及把这套改进移植到同芯片别家键盘的工具。
 
 > 这是个人项目，和 ROYALAXE 及其他键盘厂商没有任何关系。文中提到的品牌和型号归各自所有者。刷第三方固件会失去原厂保修，风险自负。
+
+## 下载
+
+到 [Releases](https://github.com/RickeyRen/KeyBoardMAX/releases) 下载 DMG（Developer ID 签名、Apple 公证过），拖进「应用程序」即可。需要 macOS 14 或更新。系统提示要「输入监控」权限时，到「系统设置 → 隐私与安全性 → 输入监控」里允许它。
 
 ## 功能
 
@@ -15,9 +19,11 @@ ROYALAXE（御斧）Y98 / D98 键盘的第三方 macOS 原生驱动（SwiftUI）
 
 仓库里**没有**厂商的固件。驱动从厂商服务器下载原厂固件（校验 SHA-256），再打上仓库里的补丁（只有我们改过的字节，见 `RoyalKey/Resources/Firmware/` 和 `updates/firmware/`），在本机合成增强固件。合成结果必须和发布时的哈希一致，否则拒绝刷。
 
+新版固件不用等新版驱动：驱动会从本仓库的 `updates/firmware/` 读在线清单，清单必须带维护者的 Ed25519 签名（公钥写在驱动里），签名对不上就不用。
+
 ## 社区测试：别家同芯片键盘
 
-增强固件已经自动移植到 16 款和 SoC 版 Y98 同一颗芯片的别家键盘（ABKO、AttackShark、Darmoshark、EPOMAKER、Keydous、KiiBoom、Monka、Volkano、ikbc、凯酷等），但只在仿真里验证过。手上有这些键盘、愿意帮忙的话，请看 **[社区测试说明.md](社区测试说明.md)**，测试报告在 [Issues](https://github.com/RickeyRen/royalkey/issues) 里提交。
+增强固件已经自动移植到 16 款和 SoC 版 Y98 同一颗芯片的别家键盘（ABKO、AttackShark、Darmoshark、EPOMAKER、Keydous、KiiBoom、Monka、Volkano、ikbc、凯酷等），但只在仿真里验证过。手上有这些键盘、愿意帮忙的话，请看 **[社区测试说明.md](社区测试说明.md)**，测试报告在 [Issues](https://github.com/RickeyRen/KeyBoardMAX/issues) 里提交。
 
 ## 编译
 

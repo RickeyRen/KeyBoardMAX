@@ -159,7 +159,7 @@ enum CommunityTests {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: CommunityTestRecord].self, from: $0) } ?? [:]
     }
 
-    static let repository = URL(string: "https://github.com/RickeyRen/royalkey")!
+    static let repository = URL(string: "https://github.com/RickeyRen/KeyBoardMAX")!
 
     /// 在公开仓库里新建一个填好报告的 issue（用户在浏览器里看过再提交）
     static func issueURL(_ report: String) -> URL? {

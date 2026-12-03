@@ -165,12 +165,12 @@ final class FirmwareUpdates {
     /// 在线清单的地址：公开仓库里的 updates/firmware/manifest.json，按顺序试（GitHub 在国内不稳，jsDelivr 做备用）。
     /// 清单带签名，镜像站改不了内容
     nonisolated static let sources: [URL] = [
-        URL(string: "https://raw.githubusercontent.com/RickeyRen/royalkey/main/updates/firmware/")!,
-        URL(string: "https://cdn.jsdelivr.net/gh/RickeyRen/royalkey@main/updates/firmware/")!,
+        URL(string: "https://raw.githubusercontent.com/RickeyRen/KeyBoardMAX/main/updates/firmware/")!,
+        URL(string: "https://cdn.jsdelivr.net/gh/RickeyRen/KeyBoardMAX@main/updates/firmware/")!,
     ]
 
     /// 信任的签名公钥（Ed25519 原始公钥的 base64，tools/sign_manifest.swift pubkey 打印的值）。为空时不接受在线清单
-    nonisolated static let trustedKeys: [String] = []
+    nonisolated static let trustedKeys: [String] = ["SMURCDyHSEOPXX6qSKTzcitf+9s56uRHvw1GMTc77NA="]
 
     /// 两次自动检查至少隔多久
     nonisolated static let checkInterval: TimeInterval = 6 * 3600

@@ -86,6 +86,18 @@ final class ImprovedFirmwareTests: XCTestCase {
         }
     }
 
+    /// 仓库里发布的在线清单（updates/firmware/）要能用驱动里写死的公钥验过；内置清单和它一致
+    func testPublishedManifestIsSigned() throws {
+        let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("updates/firmware")
+        let data = try Data(contentsOf: dir.appendingPathComponent("manifest.json"))
+        let sig = try Data(contentsOf: dir.appendingPathComponent("manifest.json.sig"))
+        XCTAssertFalse(FirmwareUpdates.trustedKeys.isEmpty)
+        XCTAssertNoThrow(try FirmwareUpdates.verified(data, signature: sig, keys: FirmwareUpdates.trustedKeys),
+                         "改了 manifest.json 要重新签名：swift tools/sign_manifest.swift sign …")
+        XCTAssertEqual(data, try Data(contentsOf: Bundle.main.url(forResource: "firmware-manifest", withExtension: "json")!))
+    }
+
     /// 救砖时认主板：刷到一半的 > 最近连过的 > 只看产品 ID（要用户确认）；不认识的产品 ID 不给刷
     func testRescueIdentity() {
         let now = Date.now
