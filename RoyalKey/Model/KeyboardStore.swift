@@ -26,6 +26,8 @@ final class KeyboardStore {
     }
     private(set) var firmware: UInt16?
     private(set) var deviceID: Int?
+    /// 有线连着时配置接口的 USB 产品 ID（刷机前用它再核对一次主板）
+    private(set) var productID: Int?
     /// USB 序列号，用来区分几把同型号的键盘（各自记住配色）
     private(set) var serial: String?
     /// USB 连接速度（IORegistry 的 USBSpeed：0 低速、1 全速、2 高速、3 超高速）
@@ -104,6 +106,7 @@ final class KeyboardStore {
         battery = nil
         log.notice("attach pid=\(IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int ?? 0, privacy: .public) phase=\(String(describing: self.flashPhase), privacy: .public)")
         serial = IOHIDDeviceGetProperty(dev, kIOHIDSerialNumberKey as CFString) as? String
+        productID = isReceiver ? nil : IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int
         usbSpeed = IORegistryEntrySearchCFProperty(IOHIDDeviceGetService(dev), kIOServicePlane, "USBSpeed" as CFString, kCFAllocatorDefault,
                                                    IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) as? Int
         debugDump("attach maxFeature=\(IOHIDDeviceGetProperty(dev, kIOHIDMaxFeatureReportSizeKey as CFString) as? Int ?? -1) maxOut=\(IOHIDDeviceGetProperty(dev, kIOHIDMaxOutputReportSizeKey as CFString) as? Int ?? -1) page=\(IOHIDDeviceGetProperty(dev, kIOHIDPrimaryUsagePageKey as CFString) as? Int ?? -1) usage=\(IOHIDDeviceGetProperty(dev, kIOHIDPrimaryUsageKey as CFString) as? Int ?? -1)")
@@ -152,6 +155,7 @@ final class KeyboardStore {
         status = .searching
         firmware = nil
         deviceID = nil
+        productID = nil
         firmwarePatch = nil
         modeSource = nil
         debugDump("removed")
@@ -205,6 +209,10 @@ final class KeyboardStore {
             deviceID = Int(info[2]) << 8 | Int(info[1])
             // 接收器在键盘没连上时可能回空包：读不出版本 / 设备号就当没连上
             if viaReceiver, firmware == 0 || deviceID == 0 { throw HIDError.disconnected }
+            // 记下这台电脑上最近连过的主板：键盘停在刷机模式（没有设备号可读）时据此认是哪一把
+            if !viaReceiver, let fw = ImprovedFirmware.forDevice(deviceID), productID == fw.appPID {
+                FlashRecords.rememberConnected(fw, deviceID: deviceID ?? 0)
+            }
             let prof = try await io { try $0.query(Proto.query(.getProfile)) }
             profile = min(prof[1], Self.profileCount - 1)
             // 先认增强固件版本：4.10.12 起经接收器才能分段读写键位表
@@ -615,6 +623,7 @@ final class KeyboardStore {
 
     enum FlashPhase: Equatable {
         case idle
+        case preparing
         case backingUp
         case enteringBoot
         case waitingBoot
@@ -644,7 +653,7 @@ final class KeyboardStore {
     /// 多久扫一遍键盘（毫秒，实测值）：刷了当前增强固件用改进后的，否则用原厂的。去抖动的时长 = 次数 × 这个
     var scanMs: Double {
         guard let fw = improvedFirmware else { return 2.5 }
-        return (firmwarePatch ?? -1) >= fw.version ? fw.improved.scanMs : fw.stock.scanMs
+        return (firmwarePatch ?? -1) >= fw.fasterSince ? fw.improved.scanMs : fw.stock.scanMs
     }
 
     /// 去抖动大约多少毫秒
@@ -664,24 +673,39 @@ final class KeyboardStore {
     /// - 正常：备份全部配置（同时存到磁盘）→ 进刷机模式写入 → 等键盘重启回来、读到新版本号 → 恢复配置和三模切换方式。
     ///   刷机会把键盘里的设置恢复成固件默认值（固件镜像包含配置页），所以一定要先备份。
     /// - 救砖（`rescue`）：键盘已经停在刷机模式、没有正常接口，没法备份，直接写入。
-    func flashImproved(_ fw: ImprovedFirmware, rescue: Bool = false) async {
+    func flashImproved(_ fw: ImprovedFirmware, release: FirmwareRelease, rescue: Bool = false) async {
         guard !isFlashing else { return }
+        // 防刷错：连着的键盘（设备号 + USB 产品 ID）必须是这块主板；救砖时由固件页先认出主板、用户确认过
+        if !rescue {
+            guard !viaReceiver else {
+                flashPhase = .failed("经 2.4G 接收器不能刷机：请插上 USB 线、把键盘拨到有线再刷")
+                return
+            }
+            guard isConnected, let id = deviceID, fw.deviceIDs.contains(id), productID == fw.appPID else {
+                flashPhase = .failed("这把键盘（设备号 \(deviceID.map(String.init) ?? "未知")）不是\(fw.title)，不能刷这份固件，已停止")
+                return
+            }
+        }
+        guard release.minDriverBuild <= FirmwareUpdates.driverBuild else {
+            flashPhase = .failed(FirmwareUpdateError.needsNewerDriver(release.minDriverBuild).localizedDescription)
+            return
+        }
+        // 取原厂底包（缓存或下载）→ 打补丁 → 核对结果，全部通过才往下走
+        flashPhase = .preparing
         let image: FirmwareImage
-        do { image = try fw.load() } catch { flashPhase = .failed(error.localizedDescription); return }
+        do {
+            let stock = try await StockFirmware.load(fw)
+            image = try release.build(for: fw, stock: stock)
+        } catch {
+            flashPhase = .failed("没有刷机：\(error.localizedDescription)")
+            return
+        }
 
         var backup: KeyboardBackup?
         var savedSource: ModeSource?
         // 刷机会把配置页重置成镜像里的默认值（激活配置档变成 2）：恢复完切回刷机前用的配置档
         let savedProfile = profile
         if !rescue {
-            guard !viaReceiver else {
-                flashPhase = .failed("经 2.4G 接收器不能刷机：请插上 USB 线、把键盘拨到有线再刷")
-                return
-            }
-            guard isConnected, let id = deviceID, fw.deviceIDs.contains(id) else {
-                flashPhase = .failed("这把键盘（设备号 \(deviceID.map(String.init) ?? "未知")）不能刷\(fw.title)的固件")
-                return
-            }
             flashPhase = .backingUp
             guard let b = await makeBackup() else {
                 flashPhase = .failed("备份配置失败，没有刷机。\(lastError ?? "")")
@@ -698,6 +722,8 @@ final class KeyboardStore {
         }
 
         let dev = rescue ? nil : device
+        // 刷到一半断了的话，键盘会停在刷机模式：记下是哪块主板，救砖时直接认出来
+        FlashRecords.beginFlash(fw, deviceID: deviceID, version: release.version)
         flashPhase = rescue ? .waitingBoot : .enteringBoot
         do {
             _ = try await Task.detached(priority: .userInitiated) { [weak self] in
@@ -713,12 +739,14 @@ final class KeyboardStore {
         }
 
         flashPhase = .rebooting
-        let ok = await waitUntil(seconds: 60) { [self] in status == .ready && firmwarePatch == fw.version }
+        let ok = await waitUntil(seconds: 60) { [self] in status == .ready && firmwarePatch == release.version }
         guard ok else {
             let now = firmwarePatch.map { $0 == 0 ? "早期增强固件" : "增强固件 \(firmwareVersionText ?? "")" } ?? (isConnected ? "原厂固件" : "键盘没回来")
             flashPhase = .failed("写入完成了，但键盘重启后没读到新固件版本（现在：\(now)）。可以再刷一次；配置备份在 \(lastFlashBackup?.lastPathComponent ?? "—")。")
             return
         }
+        FlashRecords.endFlash()
+        let verText = fw.versionString(release.version)
 
         if let backup {
             flashPhase = .restoring
@@ -737,11 +765,11 @@ final class KeyboardStore {
                 }
             }
             if let e = lastError {
-                flashPhase = .failed("增强固件 \(fw.versionString) 已刷入，但恢复配置时出错：\(e)。备份文件：\(lastFlashBackup?.path ?? "—")")
+                flashPhase = .failed("增强固件 \(verText) 已刷入，但恢复配置时出错：\(e)。备份文件：\(lastFlashBackup?.path ?? "—")")
                 return
             }
         }
-        flashPhase = .done(backup == nil ? "已刷入增强固件 \(fw.versionString)" : "已刷入增强固件 \(fw.versionString)，原来的配置已恢复")
+        flashPhase = .done(backup == nil ? "已刷入增强固件 \(verText)" : "已刷入增强固件 \(verText)，原来的配置已恢复")
     }
 
     private func flashStep(_ step: FirmwareFlasher.Step) {

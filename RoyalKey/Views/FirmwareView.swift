@@ -5,8 +5,16 @@ import UniformTypeIdentifiers
 /// 原来的离线固件文件工具放在“打开固件文件工具…”里。
 struct FirmwareView: View {
     @Environment(KeyboardStore.self) private var store
-    @State private var confirm: (fw: ImprovedFirmware, rescue: Bool)?
-    @State private var bootPID: Int?
+    @State private var confirm: (fw: ImprovedFirmware, release: FirmwareRelease, rescue: Bool)?
+    /// 停在刷机模式的设备（一台一条）
+    @State private var bootList: [FirmwareFlasher.BootDevice] = []
+    /// 认不准是哪把键盘时，用户勾选“确认是御斧这把”
+    @State private var rescueConfirmed = false
+    @State private var importStockFor: ImprovedFirmware?
+    @State private var stockMessage: String?
+    /// 原厂底包缓存变了（预取、导入）就加 1，让说明文字重新算
+    @State private var stockTick = 0
+    private var updates: FirmwareUpdates { FirmwareUpdates.shared }
     @State private var showFileTool = false
     @State private var liveScanHz: Double?
     /// 读到了几次实时扫描率：前几次的读数受命令往返时间影响偏差大，攒够了再拿去算倍数
@@ -21,20 +29,23 @@ struct FirmwareView: View {
                 if store.flashPhase != .idle { progressCard }
 
                 if store.isConnected {
-                    if let fw = store.improvedFirmware {
-                        GainsHero(fw: fw, status: patchStatus(fw), installed: (store.firmwarePatch ?? -1) >= fw.version,
+                    if let fw = store.improvedFirmware, let release = updates.release(for: fw) {
+                        let installed = (store.firmwarePatch ?? -1) >= release.version
+                        GainsHero(fw: fw, version: release.version, status: patchStatus(fw, release), installed: installed,
+                                  actionTitle: installed ? "重新刷入" : store.firmwarePatch == nil ? "刷入增强固件" : "升级到 \(fw.versionString(release.version))",
                                   debounce: Int(store.debounce), liveScanHz: liveScanHz,
-                                  disabled: store.isFlashing || store.busy || store.viaReceiver, action: { confirm = (fw, false) })
+                                  disabled: store.isFlashing || store.busy || store.viaReceiver, action: { confirm = (fw, release, false) })
                         if store.viaReceiver {
                             Label("现在经 2.4G 接收器连着，不能刷机。要刷增强固件，请插上 USB 线、把键盘拨到有线。", systemImage: "cable.connector.horizontal")
                                 .font(.callout).foregroundStyle(.orange)
                         }
                         if fw.speedsUp {
-                            let live = (store.firmwarePatch ?? -1) >= fw.version ? settledScanHz : nil
+                            let live = (store.firmwarePatch ?? -1) >= fw.fasterSince ? settledScanHz : nil
                             SpeedShowcase(fw: fw, debounce: Int(store.debounce), liveScanHz: live)
                             LatencyCard(fw: fw, debounce: Int(store.debounce), liveScanHz: live)
                         }
                         FeatureGrid(fw: fw)
+                        changelogCard(fw, installed: store.firmwarePatch)
                     } else {
                         FWCard {
                             Label("这把键盘（设备号 \(store.deviceID.map(String.init) ?? "未知")）没有对应的增强固件。", systemImage: "questionmark.circle")
@@ -43,8 +54,11 @@ struct FirmwareView: View {
                     }
                     keyboardCard
                 } else if !store.isFlashing {
-                    if let pid = bootPID, let fw = ImprovedFirmware.forBootPID(pid) {
-                        rescueCard(fw)
+                    if bootList.count > 1 {
+                        multipleBootCard
+                    } else if let dev = bootList.first, let id = FlashRecords.identify(bootPID: dev.productID),
+                              let release = updates.release(for: .of(id.board)) {
+                        rescueCard(.of(id.board), release: release, identity: id, device: dev)
                     } else {
                         disconnectedCard
                         previewGains
@@ -62,6 +76,25 @@ struct FirmwareView: View {
             .frame(maxWidth: .infinity)
         }
         .task { await watch() }
+        .task {
+            await updates.checkIfDue()
+            // 先把原厂底包缓存好：以后键盘停在刷机模式、电脑又没网时也能救砖
+            if let fw = store.improvedFirmware, (try? await StockFirmware.load(fw)) != nil { stockTick += 1 }
+        }
+        .fileImporter(isPresented: Binding(get: { importStockFor != nil }, set: { if !$0 { importStockFor = nil } }),
+                      allowedContentTypes: [.data]) { result in
+            guard let fw = importStockFor else { return }
+            do {
+                let url = try result.get()
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                try StockFirmware.importFile(url, for: fw)
+                stockMessage = "已导入原厂固件 \(fw.stockName)"
+                stockTick += 1
+            } catch {
+                stockMessage = "这个文件不是 \(fw.title)的原厂固件 \(fw.stockName)：\(error.localizedDescription)"
+            }
+        }
         .sheet(isPresented: $showFileTool) {
             VStack(spacing: 0) {
                 FirmwareFileToolView().frame(minWidth: 640, minHeight: 560)
@@ -74,26 +107,95 @@ struct FirmwareView: View {
                presenting: confirm) { c in
             Button("取消", role: .cancel) {}
             Button(c.rescue ? "开始救砖" : "开始刷机") {
-                Task { await store.flashImproved(c.fw, rescue: c.rescue) }
+                Task { await store.flashImproved(c.fw, release: c.release, rescue: c.rescue) }
             }
         } message: { c in
+            let ver = c.fw.versionString(c.release.version)
             Text(c.rescue
-                 ? "键盘现在停在刷机模式，会直接写入\(c.fw.title)的增强固件 \(c.fw.versionString)，大约 1 分钟。键盘里的设置会变成默认值。期间不要拔线。"
-                 : "大约 1 分钟。键盘会先重启进刷机模式，写完再自己重启。\n刷机会把键盘里的设置恢复成默认值：驱动会先自动备份全部配置（同时存一份文件），刷完自动恢复。\n期间不要拔线、不要拨电源开关。"
-                   + (store.firmwarePatch == nil ? "\n\n这把键盘还是原厂固件，里面没有 Esc 救砖入口：这一次请特别注意别断电。刷完以后的增强固件就带救砖入口了。" : ""))
+                 ? "键盘现在停在刷机模式，会直接写入\(c.fw.title)的增强固件 \(ver)，大约 1 分钟。键盘里的设置会变成默认值。期间不要拔线。"
+                 : "将写入\(c.fw.title)的增强固件 \(ver)（这把键盘：设备号 \(store.deviceID.map(String.init) ?? "—")，已核对主板）。大约 1 分钟。键盘会先重启进刷机模式，写完再自己重启。\n刷机会把键盘里的设置恢复成默认值：驱动会先自动备份全部配置（同时存一份文件），刷完自动恢复。\n期间不要拔线、不要拨电源开关。"
+                   + ((store.firmwarePatch ?? 0) > c.release.version ? "\n\n注意：键盘上现在的 \(store.firmwareVersionText ?? "") 比要刷的 \(ver) 新，这是降级。" : "")
+                   + (store.firmwarePatch == nil ? "\n\n这把键盘还是原厂固件，里面没有 Esc 救砖入口：这一次请特别注意别断电。刷完以后的增强固件就带救砖入口了。" : "")
+                   + (StockFirmware.cached(c.fw) == nil ? "\n\n会先从原厂服务器下载原厂固件 \(c.fw.stockName)（约 50–90 KB），在本机打上增强补丁、核对无误后再刷。" : ""))
         }
     }
 
     // MARK: 状态
 
-    private func patchStatus(_ fw: ImprovedFirmware) -> (text: String, good: Bool?) {
+    private func patchStatus(_ fw: ImprovedFirmware, _ release: FirmwareRelease) -> (text: String, good: Bool?) {
         switch store.firmwarePatch {
         case nil: return ("当前是原厂 \(store.firmwareVersionText ?? fw.baseVersion)", false)   // 粉色 Y98 原厂是 4.07，不一定是增强固件的底子 4.10
         case 0: return ("当前是早期增强版", false)
         case let v?:
-            if v == fw.version { return ("已启用", true) }
-            return v < fw.version ? ("当前 \(store.firmwareVersionText ?? "") · 可升级", false) : ("当前 \(store.firmwareVersionText ?? "") · 比内置的新", true)
+            if v == release.version { return ("已是最新", true) }
+            return v < release.version ? ("当前 \(store.firmwareVersionText ?? "") · 有更新", false) : ("当前 \(store.firmwareVersionText ?? "") · 比可用的新", true)
         }
+    }
+
+    // MARK: 更新日志
+
+    private func changelogCard(_ fw: ImprovedFirmware, installed: Int?) -> some View {
+        let log = updates.changelog(for: fw)
+        let latest = updates.release(for: fw)?.version ?? 0
+        return FWCard {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    SectionTitle("更新日志")
+                    Spacer()
+                    updateStatus
+                    Button(updates.checking ? "检查中…" : "检查更新") { Task { await updates.check() } }
+                        .disabled(updates.checking || !updates.onlineEnabled)
+                }
+                if let blocked = updates.blockedRelease(for: fw) {
+                    Label("有新的增强固件 \(fw.versionString(blocked.version))，需要先更新驱动才能刷。", systemImage: "arrow.down.app")
+                        .font(.callout).foregroundStyle(.orange)
+                }
+                ForEach(log) { e in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(fw.versionString(e.version)).font(.body.weight(.semibold).monospacedDigit())
+                            Text(e.date).font(.caption).foregroundStyle(.secondary)
+                            if e.version == installed {
+                                Text("键盘上").font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 1)
+                                    .background(Color.green.opacity(0.18), in: Capsule()).foregroundStyle(.green)
+                            } else if e.version > (installed ?? 0), e.version <= latest {
+                                Text("新").font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 1)
+                                    .background(Color.accentColor.opacity(0.18), in: Capsule()).foregroundStyle(Color.accentColor)
+                            }
+                        }
+                        .frame(width: 92, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(e.notes, id: \.self) { n in
+                                Text("· " + n).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .font(.callout)
+                    }
+                    if e.id != log.last?.id { Divider() }
+                }
+                HStack(spacing: 10) {
+                    Text(stockTick >= 0 && StockFirmware.cached(fw) != nil
+                         ? "原厂底包 \(fw.stockName) 已在本机，没网也能刷、能救砖。"
+                         : "刷机时会从原厂服务器下载原厂底包 \(fw.stockName)，在本机打上增强补丁。")
+                    Button("手动导入原厂固件…") { importStockFor = fw }.buttonStyle(.link)
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                if let m = stockMessage { Text(m).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    @ViewBuilder private var updateStatus: some View {
+        Group {
+            if !updates.onlineEnabled {
+                Text("在线更新未启用")
+            } else if let e = updates.lastError {
+                Text(e).lineLimit(1).help(e)
+            } else if let d = updates.lastCheck {
+                Text("上次检查 \(d.formatted(.relative(presentation: .named)))")
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
     }
 
     private var keyboardCard: some View {
@@ -142,7 +244,8 @@ struct FirmwareView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        GainsHero(fw: fw, status: ("预览", nil), installed: false, debounce: 1, liveScanHz: nil, disabled: true, action: nil)
+        GainsHero(fw: fw, version: updates.release(for: fw)?.version ?? 0, status: ("预览", nil), installed: false, actionTitle: "",
+                  debounce: 1, liveScanHz: nil, disabled: true, action: nil)
             .animation(.spring(response: 0.6, dampingFraction: 0.85), value: previewBoard)
         if fw.speedsUp {
             SpeedShowcase(fw: fw, debounce: 1, liveScanHz: nil)
@@ -151,22 +254,52 @@ struct FirmwareView: View {
                 .animation(.spring(response: 0.6, dampingFraction: 0.85), value: previewBoard)
         }
         FeatureGrid(fw: fw)
+        changelogCard(fw, installed: nil)
     }
 
-    private func rescueCard(_ fw: ImprovedFirmware) -> some View {
+    private func rescueCard(_ fw: ImprovedFirmware, release: FirmwareRelease, identity: FlashRecords.Identity,
+                            device: FirmwareFlasher.BootDevice) -> some View {
         FWCard {
             HStack(alignment: .top, spacing: 14) {
                 IconBadge(icon: "exclamationmark.triangle.fill", tint: .orange)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("键盘停在刷机模式").font(.title3.weight(.semibold))
-                    Text("认出是\(fw.title)。键盘现在没有正常的配置接口，没法备份，刷完后设置是默认值；之前从这一页刷过机的话，可以在设置页导入“刷机前备份”文件夹里的备份。")
-                        .foregroundStyle(.secondary)
+                    Text(rescueReason(fw, identity)).foregroundStyle(identity.needsConfirmation ? .orange : .secondary)
+                    Text(String(format: "刷机设备：%@（%04X:%04X）", device.name.isEmpty ? "无名称" : device.name, device.vendorID, device.productID))
+                        .font(.caption.monospaced()).foregroundStyle(.secondary)
+                    if identity.needsConfirmation {
+                        Toggle("我确认停在刷机模式的是 ROYALAXE 御斧\(fw.board == .yc500 ? " Y98（SoC 主板）" : " Y98 / D98（旧款主板）")，电脑上没插别的同品牌键盘",
+                               isOn: $rescueConfirmed)
+                            .toggleStyle(.checkbox)
+                    }
+                    Text("键盘现在没有正常的配置接口，没法备份，刷完后设置是默认值；之前从这一页刷过机的话，可以在设置页导入“刷机前备份”文件夹里的备份。")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("救砖：刷入 \(fw.versionString)") { confirm = (fw, true) }
+                Button("救砖：刷入 \(fw.versionString(release.version))") { confirm = (fw, release, true) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
-                    .disabled(store.isFlashing)
+                    .disabled(store.isFlashing || (identity.needsConfirmation && !rescueConfirmed))
             }
+        }
+    }
+
+    private func rescueReason(_ fw: ImprovedFirmware, _ id: FlashRecords.Identity) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "M 月 d 日 HH:mm"
+        switch id {
+        case let .interrupted(_, r):
+            return "认出是\(fw.title)：\(f.string(from: r.date)) 在这台电脑上刷到一半的就是它。"
+        case let .remembered(_, r):
+            return "认出是\(fw.title)：这台电脑最近一次连的是这块主板（设备号 \(r.deviceID.map(String.init) ?? "—")，\(f.string(from: r.date))），刷机设备的产品 ID 也对得上。"
+        case .unverified:
+            return "按产品 ID 看像是\(fw.title)，但这台电脑没连过这块主板。同一个刷机芯片别家键盘也在用，刷错会让那把键盘没法用：请确认后再刷。"
+        }
+    }
+
+    private var multipleBootCard: some View {
+        FWCard {
+            Label("同时插着 \(bootList.count) 个刷机模式的设备，分不清该刷哪一个。请拔掉其他的，只留要救的这把键盘。", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
         }
     }
 
@@ -214,6 +347,7 @@ struct FirmwareView: View {
 
     private var phaseText: String {
         switch store.flashPhase {
+        case .preparing: "准备固件：取原厂底包、打补丁、核对…"
         case .backingUp: "1/5 备份当前配置…"
         case .enteringBoot: "2/5 让键盘进入刷机模式…"
         case .waitingBoot: "2/5 等待刷机设备出现…"
@@ -231,9 +365,10 @@ struct FirmwareView: View {
         var last: (count: UInt32, time: TimeInterval)?
         while !Task.isCancelled {
             if store.isConnected || store.isFlashing {
-                bootPID = nil
+                bootList = []
             } else {
-                bootPID = FirmwareFlasher.bootDevices(pids: pids).first.map(FirmwareFlasher.productID)
+                let list = FirmwareFlasher.bootDeviceList(pids: pids)
+                if list != bootList { bootList = list; rescueConfirmed = false }
             }
             if store.isConnected, !store.isFlashing, store.firmwarePatch != nil, let c = await store.readScanCount() {
                 let now = ProcessInfo.processInfo.systemUptime
@@ -286,8 +421,10 @@ private struct IconBadge: View {
 /// 顶部大卡片：版本、状态、三项核心指标的原厂 / 改进对比
 private struct GainsHero: View {
     let fw: ImprovedFirmware
+    let version: Int
     let status: (text: String, good: Bool?)
     let installed: Bool
+    let actionTitle: String
     let debounce: Int
     let liveScanHz: Double?
     let disabled: Bool
@@ -306,7 +443,7 @@ private struct GainsHero: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 10) {
                         (Text(ImprovedFirmware.name).font(.system(size: 26, weight: .bold, design: .rounded))
-                         + Text("  \(fw.versionString)").font(.system(size: 22, weight: .semibold, design: .rounded)).foregroundColor(.secondary))
+                         + Text("  \(fw.versionString(version))").font(.system(size: 22, weight: .semibold, design: .rounded)).foregroundColor(.secondary))
                         StatusPill(text: status.text, good: status.good)
                     }
                     Text(!fw.speedsUp ? "\(fw.title) · 基于原厂 \(fw.baseVersion)" : installed || action == nil ? "\(fw.title) · 基于原厂 \(fw.baseVersion)，和原厂相比" : "\(fw.title) · 基于原厂 \(fw.baseVersion)，这把键盘刷入后能获得")
@@ -314,7 +451,7 @@ private struct GainsHero: View {
                 }
                 Spacer()
                 if let action {
-                    Button(installed ? "重新刷入" : "刷入增强固件", action: action)
+                    Button(actionTitle, action: action)
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .disabled(disabled)

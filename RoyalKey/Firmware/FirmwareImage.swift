@@ -20,6 +20,7 @@ struct FirmwareImage: Equatable {
     /// 已知的原厂固件（解压后 SHA-256）
     static let knownImages: [String: String] = [
         "5aa44b75ada9c431fe972bcb91e8604ec04bff775dd586d923aca28ef244b6c1": "634_v410（原厂 4.10）",
+        "26c7d8f1e2129bc192c57953d3fd3bf8057eaf844eaf057d67e42fec5c187c54": "909_v109（原厂 1.09）",
     ]
 
     enum Failure: Error, Equatable, LocalizedError {

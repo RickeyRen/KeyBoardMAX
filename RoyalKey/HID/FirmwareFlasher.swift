@@ -17,6 +17,7 @@ enum FirmwareFlasher {
 
     enum Failure: LocalizedError {
         case bootNotFound
+        case multipleBootDevices
         case openFailed(IOReturn)
         case startRejected
         case writeFailed(packet: Int, IOReturn)
@@ -24,6 +25,7 @@ enum FirmwareFlasher {
         var errorDescription: String? {
             switch self {
             case .bootNotFound: "50 秒内没等到键盘进入刷机模式"
+            case .multipleBootDevices: "同时插着不止一个刷机模式的设备，分不清该刷哪一个。请只留要刷的这把键盘"
             case let .openFailed(r): String(format: "打不开刷机设备（0x%08X）", r)
             case .startRejected: "键盘的引导程序没有回应开始命令"
             case let .writeFailed(p, r): String(format: "第 %d 包写入失败（0x%08X）", p, r)
@@ -49,6 +51,26 @@ enum FirmwareFlasher {
 
     static func productID(_ d: IOHIDDevice) -> Int { IOHIDDeviceGetProperty(d, kIOHIDProductIDKey as CFString) as? Int ?? 0 }
 
+    /// 插着的刷机设备，一台键盘一条（同一台的多个接口按 USB 位置合并）
+    struct BootDevice: Equatable, Sendable {
+        let productID: Int
+        let vendorID: Int
+        let name: String
+        let location: Int
+    }
+
+    static func bootDeviceList(pids: [Int]) -> [BootDevice] {
+        var seen = Set<Int>()
+        return bootDevices(pids: pids).compactMap { d in
+            let loc = IOHIDDeviceGetProperty(d, kIOHIDLocationIDKey as CFString) as? Int ?? 0
+            guard seen.insert(loc).inserted else { return nil }
+            return BootDevice(productID: productID(d),
+                              vendorID: IOHIDDeviceGetProperty(d, kIOHIDVendorIDKey as CFString) as? Int ?? 0,
+                              name: IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String ?? "",
+                              location: loc)
+        }
+    }
+
     /// 刷机。`enterBoot` 为 nil 表示键盘已经在刷机模式（救砖）。
     static func flash(_ image: FirmwareImage, bootPID: Int, enterBoot: ((_ packet: [UInt8]) throws -> Void)?,
                       progress: @Sendable (Step) -> Void) throws -> [UInt8] {
@@ -65,6 +87,7 @@ enum FirmwareFlasher {
             sleep(ms: 500)
         }
         guard let dev else { throw Failure.bootNotFound }
+        guard bootDeviceList(pids: [bootPID]).count == 1 else { throw Failure.multipleBootDevices }
         sleep(ms: 1000)
         let r = IOHIDDeviceOpen(dev, IOOptionBits(kIOHIDOptionsTypeNone))
         guard r == kIOReturnSuccess else { throw Failure.openFailed(r) }
