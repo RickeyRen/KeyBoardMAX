@@ -132,7 +132,9 @@ struct KeyTestView: View {
             if useHID {
                 Text(fnDirect
                      ? "正在直接读取键盘信号，测试期间系统快捷键暂停（F11 不会显示桌面），切到别的 App 就恢复。这把键盘的固件会报告 FN 键，可以直接按。"
-                     : "正在直接读取键盘信号，测试期间系统快捷键暂停（F11 不会显示桌面），切到别的 App 就恢复。FN 键本身不发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过；刷了带 FN 通知的固件后可以直接按。")
+                     : store.isSoC
+                     ? "正在直接读取键盘信号，测试期间系统快捷键暂停（F11 不会显示桌面），切到别的 App 就恢复。这把键盘（新款主板）的固件不会把单按 FN 发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过。"
+                     : "正在直接读取键盘信号，测试期间系统快捷键暂停（F11 不会显示桌面），切到别的 App 就恢复。FN 键本身不发给电脑：按住 FN 再按一个多媒体键（如 FN+F1），FN 就算测过；刷了带 FN 通知的增强固件后可以直接按。")
                     .font(.caption).foregroundStyle(.tertiary)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
