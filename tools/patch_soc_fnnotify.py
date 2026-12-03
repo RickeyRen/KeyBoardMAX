@@ -28,9 +28,12 @@ KEYSTATE = 0x20F00          # bit1 = FN 按着
 CAVE_F, CAVE_END = 0x1033640, 0x1033680
 CODE = 0x3B
 ORIG = bytes.fromhex('de480078')   # ldr r0,[pc,#0x378] ; ldrb r0,[r0]
+PRESSED = 4                         # 哪个寄存器里是“是否按下”（909：函数开头 mov r4,r1）
 
 
-def cave_f():
+def cave_f(img=None):
+    if not (ORIG[1] == 0x48 and ORIG[2:4] == b'\x00\x78' and PRESSED == 4):
+        return cave_f_replay(img)
     a = Asm(CAVE_F)
     a.push([], lr=True)
     a.ldr_lit(0, KEYSTATE)
@@ -52,12 +55,36 @@ def cave_f():
     return a.assemble()
 
 
+def cave_f_replay(img):
+    """别的固件：被覆盖的两句是 `ldr rA,=键状态 ; ldrb rB,[rA]`（寄存器不定），“是否按下”在 PRESSED。
+    比较、通知都在保存好的寄存器上做，最后全部还原，再照做那两句。"""
+    a = Asm(CAVE_F)
+    a.push([0, 1, 2, 3], lr=True)
+    a.lsls(2, PRESSED, 31)    # 这次是否按下（只看 bit0）；PRESSED 可能是 r0–r3，先取
+    a.lsrs(2, 2, 31)
+    a.ldr_lit(0, KEYSTATE)
+    a.ldrb(0, 0)
+    a.lsls(1, 0, 30)          # 旧 FN 位 → 0/1
+    a.lsrs(1, 1, 31)
+    a.cmp_r(1, 2)
+    a.beq('same')
+    a.adds_i3(1, 2, 0)
+    a.movs(0, CODE)
+    a.movs(2, 0)
+    a.bl(NOTIFY)
+    a.label('same')
+    a.pop([0, 1, 2, 3])
+    a.replay(img, FN_SUB1, 4, B)
+    a.pop([], pc=True)
+    return a.assemble()
+
+
 def apply(img):
     o = lambda x: x - B
     cur = bytes(img[o(FN_SUB1):o(FN_SUB1) + 4])
     assert cur == ORIG, f'unexpected bytes at FN handler: {cur.hex()}'
+    code = cave_f(bytes(img))
     img[o(FN_SUB1):o(FN_SUB1) + 4] = bl_bytes(FN_SUB1, CAVE_F)
-    code = cave_f()
     assert CAVE_F + len(code) <= CAVE_END, f'cave too big ({len(code)} bytes)'
     assert not any(img[o(CAVE_F):o(CAVE_END)]), 'cave not empty'
     img[o(CAVE_F):o(CAVE_F) + len(code)] = code

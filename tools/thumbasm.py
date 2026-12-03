@@ -80,6 +80,24 @@ class Asm:
             self.lits.append(value)
         self.items.append(('ldr', (rt, value)))
 
+    def raw(self, hw): assert 0 <= hw <= 0xFFFF; self._h(hw)
+
+    def replay(self, img, at, n, base=0x1000200):
+        """把原固件 at 处 n 字节的 16 位指令原样搬过来（被 bl 挂点覆盖掉的那几句）。
+        PC 相对取数 `ldr rt,[pc,#imm]` 换成取同一个值的字面量；跳转和其他 PC 相关指令不支持。"""
+        for k in range(0, n, 2):
+            a = at + k
+            hw = img[a - base] | img[a - base + 1] << 8
+            # 跳转（b / bl / 条件跳转）、adr、带 pc 的高寄存器指令（mov/add/cmp/bx）都不能搬
+            hi_pc = hw >> 10 == 0x11 and 15 in (hw >> 3 & 0xF, (hw & 7) | (hw >> 4 & 8))
+            assert hw >> 11 not in (0x1C, 0x1E, 0x1F, 0x14) and hw >> 12 != 0xD and not hi_pc, \
+                f'cannot relocate {hw:#06x} at {a:#x}'
+            if hw >> 11 == 0x09:
+                la = ((a + 4) & ~3) + (hw & 0xFF) * 4
+                self.ldr_lit(hw >> 8 & 7, int.from_bytes(img[la - base:la - base + 4], 'little'))
+            else:
+                self._h(hw)
+
     def b(self, label): self.items.append(('b', label))
     def bl(self, target): self.items.append(('bl', target))
 

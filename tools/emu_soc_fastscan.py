@@ -50,7 +50,17 @@ def period(image):
     mu = mk(image)
     mu.reg_write(UC_ARM_REG_R0, 96_000_000); mu.reg_write(UC_ARM_REG_R1, 2)
     mu.reg_write(UC_ARM_REG_SP, 0x2F000); mu.reg_write(UC_ARM_REG_LR, STOP | 1)
-    mu.emu_start((fs.PERIOD - 0x10) | 1, fs.PERIOD + 6, count=100000)   # 定时器 2 设置函数开头 → 算完周期
+    start = fs.PERIOD                    # 定时器 2 设置函数开头（往前找 push {…, lr}）
+    while image[start - B + 1] != 0xB5:
+        start -= 2
+    assert fs.PERIOD - start <= 0x20
+    is_muls = lambda a: image[a - B + 1] == 0x43 and image[a - B] & 0xC0 == 0x40
+    need = 1 if is_muls(fs.PERIOD - 2) else 2     # 算完周期要做两次乘法；有的固件第一次放在 lsls 前面
+    end = fs.PERIOD + 2
+    while need:
+        need -= is_muls(end)
+        end += 2
+    mu.emu_start(start | 1, end, count=100000)
     return mu.reg_read(UC_ARM_REG_R0)
 check('timer2 period (ref)', period(ref), 192000)
 check('timer2 period (new)', period(img), 96000)

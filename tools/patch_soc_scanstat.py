@@ -20,7 +20,12 @@ CNT = ms.CFG + 0xE4
 CAVE_S, CAVE_T, CAVE_END = 0x10334C0, 0x10334E0, 0x1033540
 
 
-def cave_s():
+SCAN_ORIG = bytes.fromhex('002500bf')   # 挂点原来的 4 字节（909：movs r5,#0 ; nop）
+
+
+def cave_s(img=None):
+    if SCAN_ORIG != b'\x00\x25\x00\xbf':
+        return cave_s_replay(img)
     a = Asm(CAVE_S)
     a.push([1, 2], lr=True)
     a.ldr_lit(1, CNT)
@@ -30,6 +35,20 @@ def cave_s():
     a.movs(5, 0)
     a.movs(0, 0)
     a.pop([1, 2], pc=True)
+    return a.assemble()
+
+
+def cave_s_replay(img):
+    """别的固件：挂点是别的指令（比如两句 PC 相对取数）。计数 +1，寄存器全部还原，再照做被覆盖的两句。"""
+    a = Asm(CAVE_S)
+    a.push([0, 1, 2, 3], lr=True)
+    a.ldr_lit(1, CNT)
+    a.ldr_(2, 1)
+    a.adds_i8(2, 1)
+    a.str_(2, 1)
+    a.pop([0, 1, 2, 3])
+    a.replay(img, SCAN_HOOK, 4, B)
+    a.pop([], pc=True)
     return a.assemble()
 
 
@@ -64,9 +83,10 @@ def apply(img):
         cur = bytes(img[o(addr):o(addr) + len(expect)])
         assert cur == expect, f'{addr:#x}: {cur.hex()} != {expect.hex()}'
         img[o(addr):o(addr) + len(new)] = new
-    put(SCAN_HOOK, bytes.fromhex('002500bf'), bl_bytes(SCAN_HOOK, CAVE_S))
+    s = cave_s(bytes(img))
+    put(SCAN_HOOK, SCAN_ORIG, bl_bytes(SCAN_HOOK, CAVE_S))
     put(ms.CMD_DEFAULT, bl_bytes(ms.CMD_DEFAULT, ms.CAVE_C), bl_bytes(ms.CMD_DEFAULT, CAVE_T))
-    for addr, code, nxt in ((CAVE_S, cave_s(), CAVE_T), (CAVE_T, cave_t(), CAVE_END)):
+    for addr, code, nxt in ((CAVE_S, s, CAVE_T), (CAVE_T, cave_t(), CAVE_END)):
         assert addr + len(code) <= nxt, f'cave {addr:#x} too big ({len(code)})'
         assert not any(img[o(addr):o(addr) + len(code)]), f'cave {addr:#x} not empty'
         img[o(addr):o(addr) + len(code)] = code

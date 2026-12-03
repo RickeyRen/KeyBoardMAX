@@ -7,6 +7,10 @@ img = open(sys.argv[1], 'rb').read()
 STOP = 0x1000100
 CNT, BUF, BUSY = 0x219DC + 0xE4, 0x21ADC, 0x2048D
 FLAGS = range(0x20478, 0x2047F)
+for a in sys.argv[2:]:               # --flags=0x…,0x…：扫键函数实际检查的忙标志（有的固件不连续）
+    if a.startswith('--flags='):
+        FLAGS = [int(x, 16) for x in a[8:].split(',')]
+sys.argv = [a for a in sys.argv if not a.startswith('--flags=')]
 SCAN = 0x10172E4
 
 def mk():
