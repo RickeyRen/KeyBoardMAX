@@ -8,10 +8,11 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
-    # 用开发者证书签名：系统权限（输入监控）按“团队 + Bundle ID”记，重新编译不会掉；
+    # 调试版和正式版都用 Developer ID 签名：系统的“输入监控”授权记的是签名要求，
+    # 两个版本 Bundle ID 一样、证书不一样时，系统设置里只显示一条，开关开着却只对其中一个生效。
     # 临时签名（"-"）每次编译都会变成新程序，权限要重新授予
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "Apple Development"
+    CODE_SIGN_IDENTITY: "Developer ID Application"
     DEVELOPMENT_TEAM: 57PCGYACA7
     ENABLE_HARDENED_RUNTIME: NO
 targets:
