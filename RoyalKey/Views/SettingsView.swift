@@ -79,6 +79,16 @@ struct SettingsView: View {
                 LabeledContent("驱动版本", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
                 LabeledContent("键盘固件", value: store.firmware.map { String(format: "%X.%02X", $0 >> 8, $0 & 0xFF) } ?? "—")
                 LabeledContent("通信方式", value: "USB HID Feature 报告，不需要后台进程")
+                LabeledContent {
+                    HStack(spacing: 10) {
+                        Text(InputMonitoring.shared.granted ? "已开启" : "未开启")
+                            .foregroundStyle(InputMonitoring.shared.granted ? .green : .secondary)
+                        if !InputMonitoring.shared.granted { InputMonitoringButtons().controlSize(.small) }
+                    }
+                } label: {
+                    Text("输入监控")
+                    Text("按键测试测 Fn、F11 和性能页实测回报率要用；其余功能不需要").font(.caption)
+                }
             } header: {
                 SettingsHeader("关于", icon: "info", tint: .gray)
             } footer: {

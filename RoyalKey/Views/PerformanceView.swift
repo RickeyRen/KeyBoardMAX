@@ -5,7 +5,7 @@ import Charts
 struct PerformanceView: View {
     @Environment(KeyboardStore.self) private var store
     @State private var monitor = PerformanceMonitor()
-    @State private var access = HIDKeyListener.access
+    private var access: HIDKeyListener.Access { InputMonitoring.shared.access }
 
     var body: some View {
         ScrollView {
@@ -22,7 +22,7 @@ struct PerformanceView: View {
                 }
 
                 if access != .granted {
-                    Label("回报率实测和抖动检测要读这把键盘的原始信号，需要“输入监控”权限（按键测试页可以打开）。扫描率不受影响。",
+                    Label("回报率实测和抖动检测要读这把键盘的原始信号，需要“输入监控”权限（概览页、按键测试页、设置页都能开启）。扫描率不受影响。",
                           systemImage: "lock.shield")
                         .font(.callout)
                         .padding(12)
@@ -41,9 +41,6 @@ struct PerformanceView: View {
         }
         .onAppear { monitor.start(store: store) }
         .onDisappear { monitor.stop() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            access = HIDKeyListener.access
-        }
     }
 
     // MARK: 扫描率

@@ -3,6 +3,8 @@ import SwiftUI
 struct OverviewView: View {
     @Environment(KeyboardStore.self) private var store
     @Environment(Router.self) private var router
+    @AppStorage("hideInputMonitoringCard") private var hideInputMonitoringCard = false
+    private var im: InputMonitoring { InputMonitoring.shared }
 
     var body: some View {
         ScrollView {
@@ -35,6 +37,10 @@ struct OverviewView: View {
                     }
                 }
 
+                if !im.granted && !hideInputMonitoringCard {
+                    inputMonitoringCard
+                }
+
                 if let id = store.deviceID, !KeyboardStore.knownDeviceIDs.contains(id) {
                     Label("这把键盘报告的设备编号（\(id)）不是已知的 Y98 / D98，部分功能可能对不上。", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
@@ -44,6 +50,30 @@ struct OverviewView: View {
             .frame(maxWidth: 1100)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// 可选权限的说明：不开也能用全部设置，开了按键测试和性能页才完整
+    private var inputMonitoringCard: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "keyboard.badge.eye")
+                .font(.title2).foregroundStyle(Color.accentColor)
+                .frame(width: 40, height: 40)
+                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("可选：开启“输入监控”").font(.headline)
+                Text("开启后按键测试能测到 Fn、F11 这类键，性能页能实测回报率和按键抖动。驱动只读这把键盘的信号，不记录也不上传。灯光、改键、设置和刷固件不需要这个权限。")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            InputMonitoringButtons(prominent: true)
+            Button("不需要") { hideInputMonitoringCard = true }
+                .help("以后可以在设置页的“关于”里开启")
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08)))
     }
 
     private var fw: String { store.firmwareVersionText ?? "—" }

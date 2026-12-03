@@ -12,7 +12,7 @@ struct KeyTestView: View {
     @State private var last: [(name: String, time: Date)] = []
     @State private var monitor: Any?
     @State private var listener = HIDKeyListener()
-    @State private var access = HIDKeyListener.access
+    private var access: HIDKeyListener.Access { InputMonitoring.shared.access }
     /// Fn 本身不发给电脑；按下 Fn+多媒体键时键盘会发多媒体码，借此算 Fn 测过。
     /// 打了 FN 通知补丁的固件会直接报告 FN 按下 / 松开
     @State private var fnTested = 0
@@ -58,6 +58,8 @@ struct KeyTestView: View {
             let n = counts[k.hid] ?? 0
             return KeyDecoration(highlight: .tested, sublabel: n > 1 ? "×\(n)" : nil)
         }
+        // 没权限时 Fn 测不到（Fn 的通知和按键在同一个接口里），标出来，别让人以为 Fn 坏了
+        if isFn(k) { return KeyDecoration(sublabel: "需权限", dimmed: true) }
         return KeyDecoration(dimmed: k.hid == 0)
     }
 
@@ -100,8 +102,9 @@ struct KeyTestView: View {
             stopMonitor()
             SystemHotKeyBlocker.shared.setBlocking(false)
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if !useHID { refreshAccess() }
+        .onChange(of: useHID) { _, on in
+            // 权限在本页（授权框）或系统设置里刚改过
+            if on { startHID() } else { listener.stop() }
         }
         .onChange(of: allDone) { _, done in
             if done { celebrate() }
@@ -136,17 +139,10 @@ struct KeyTestView: View {
                     .font(.caption).foregroundStyle(.tertiary)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("现在只能收到系统转交给本窗口的按键：F11 这类被系统快捷键占用的键、Num Lock 和 FN 测不到。打开“输入监控”权限后可以直接读取键盘信号。")
+                    Text("没有“输入监控”权限，只能收到系统转交给本窗口的按键：Fn、F11 这类被系统快捷键占用的键和 Num Lock 测不到（键盘图上标着“需权限”）。开启后直接读取这把键盘的信号。")
                         .font(.caption).foregroundStyle(.secondary)
-                    HStack {
-                        Button(access == .denied ? "打开系统设置…" : "允许输入监控") { requestAccess() }
-                        if access == .denied {
-                            Button("我已打开") { refreshAccess() }
-                            // 系统改了输入监控权限后，有时要重新打开程序才生效
-                            Button("重新打开驱动") { relaunch() }
-                        }
-                    }
-                    .controlSize(.small)
+                    InputMonitoringButtons()
+                        .controlSize(.small)
                 }
                 .padding(10)
                 .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
@@ -251,25 +247,8 @@ struct KeyTestView: View {
     }
 
     private func refreshAccess() {
-        access = HIDKeyListener.access
+        InputMonitoring.shared.refresh()
         if useHID { startHID() } else { listener.stop() }
-    }
-
-    private func requestAccess() {
-        if access == .denied {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
-        } else {
-            HIDKeyListener.requestAccess()
-            refreshAccess()
-        }
-    }
-
-    private func relaunch() {
-        let cfg = NSWorkspace.OpenConfiguration()
-        cfg.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, _ in
-            DispatchQueue.main.async { NSApp.terminate(nil) }
-        }
     }
 
     private func down(_ hid: UInt8) {
