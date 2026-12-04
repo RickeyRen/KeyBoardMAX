@@ -27,7 +27,7 @@ targets:
         PRODUCT_NAME: KeyBoardMAX
         PRODUCT_MODULE_NAME: RoyalKey
         MARKETING_VERSION: "0.3.4"
-        CURRENT_PROJECT_VERSION: "8"
+        CURRENT_PROJECT_VERSION: "9"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: KeyBoardMAX
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
