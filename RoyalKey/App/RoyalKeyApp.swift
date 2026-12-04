@@ -7,6 +7,11 @@ struct RoyalKeyApp: App {
     @State private var store = KeyboardStore()
     @State private var router = Router()
 
+    init() {
+        // 带权限检查参数启动的子进程：问完就退出，不开窗口
+        InputMonitoring.handleHelperArguments()
+    }
+
     var body: some Scene {
         // 单窗口：所有窗口都对应同一把键盘，多开没有意义
         Window("KeyBoardMAX", id: "main") {

@@ -39,8 +39,10 @@ struct PermissionGuideView: View {
             case "stuck": phase = .stuck; HelperPanel.shared.show(); return
             default: break
             }
+            im.refresh()
             im.startPolling()
-            if im.relaunchedForPermission || im.granted { phase = im.usable ? .done : (im.relaunchedForPermission ? .stuck : .relaunch) }
+            // 重开过还读不到：授权了才算“没生效”，根本没授权（比如被撤掉了）就从头引导
+            if im.usable { phase = .done } else if im.granted { phase = im.relaunchedForPermission ? .stuck : .relaunch }
         }
         .onDisappear {
             im.stopPolling()
@@ -61,7 +63,7 @@ struct PermissionGuideView: View {
     private func evaluate() {
         guard UserDefaults.standard.string(forKey: "debugPermissionPhase") == nil else { return }
         guard phase == .waiting || phase == .intro || phase == .relaunch else { return }
-        if im.usable { finish() } else if im.granted { phase = .relaunch }
+        if im.usable { finish() } else if im.granted { phase = .relaunch } else if phase == .relaunch { phase = .intro }
     }
 
     private func finish() {
