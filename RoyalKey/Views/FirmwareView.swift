@@ -374,7 +374,7 @@ struct FirmwareView: View {
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 12)
-                Toggle("", isOn: Binding(get: { experimental }, set: { on in
+                Toggle("实验性固件（社区测试）", isOn: Binding(get: { experimental }, set: { on in
                     if on { confirmExperimental = true } else { experimental = false; if router.page == .communityTest { router.page = .firmware } }
                 }))
                 .toggleStyle(.switch).labelsHidden()

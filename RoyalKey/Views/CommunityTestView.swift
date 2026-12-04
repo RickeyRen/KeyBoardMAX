@@ -13,6 +13,7 @@ struct CommunityTestView: View {
     @State private var exporting = false
     /// 记录变了就加 1，让界面重新读
     @State private var tick = 0
+    @State private var clearTarget: ExperimentalModel?
     private let catalog = ExperimentalCatalog.bundled
 
     var body: some View {
@@ -58,6 +59,14 @@ struct CommunityTestView: View {
             .frame(maxWidth: .infinity)
         }
         .task { await watch() }
+        .confirmationDialog(clearTarget.map { "清空 \($0.name) 的测试记录？" } ?? "", isPresented: Binding(
+            get: { clearTarget != nil }, set: { if !$0 { clearTarget = nil } }
+        ), presenting: clearTarget) { m in
+            Button("清空", role: .destructive) { CommunityTests.reset(m.devID); tick += 1 }
+            Button("取消", role: .cancel) {}
+        } message: { _ in
+            Text("第 2、3 阶段会重新锁上，要再做一遍第 1、2 阶段（各刷一次机）才能继续；测试报告里也不会再有这些结果。")
+        }
         .alert("确认", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
             Button("取消", role: .cancel) {}
             Button("开始") { Task { await run(c.0, stage: c.1) } }
@@ -102,7 +111,7 @@ struct CommunityTestView: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 8) {
                     Button("生成测试报告…") { report = makeReport(m) }
-                    Button("清空这把的测试记录", role: .destructive) { CommunityTests.reset(m.devID); tick += 1 }
+                    Button("清空这把的测试记录", role: .destructive) { clearTarget = m }
                         .buttonStyle(.link).font(.caption)
                         .disabled(store.isFlashing || rec.checked == nil)
                 }

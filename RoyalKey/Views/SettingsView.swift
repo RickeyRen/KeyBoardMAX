@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(KeyboardStore.self) private var store
     @State private var confirmReset = false
+    @Environment(Router.self) private var router
 
     var body: some View {
         Form {
@@ -101,9 +102,13 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity)
         .disabled(store.busy)
         .confirmationDialog("确定要恢复出厂设置吗？", isPresented: $confirmReset) {
+            Button("先备份…") {
+                Task { if let b = await store.makeBackup() { router.exporting = BackupDocument(backup: b) } }
+            }
             Button("恢复出厂设置", role: .destructive) { Task { await store.factoryReset() } }
+            Button("取消", role: .cancel) {}
         } message: {
-            Text("所有改键、宏和灯光设置都会被清除，无法撤销。")
+            Text("所有配置档的改键、宏、灯光都会清除，无法撤销。建议先备份一份；配置档名字只存在这台 Mac 上，不受影响。")
         }
     }
 

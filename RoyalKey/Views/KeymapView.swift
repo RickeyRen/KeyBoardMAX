@@ -157,11 +157,17 @@ private struct RemapRow: View {
             Spacer()
             Button(action: onReset) { Image(systemName: "arrow.uturn.backward") }
                 .buttonStyle(.borderless).help("恢复这个键的默认功能")
+                .accessibilityLabel("恢复 \(key.displayName) 的默认功能")
         }
         .padding(10)
         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
+        // 整行点了是选中这个键：读屏和键盘操作也要能选
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(key.displayName) 改成了 \(action.label)")
+        .accessibilityAction { onSelect() }
     }
 }
 
@@ -203,7 +209,7 @@ private struct KeyInspector: View {
         VStack(alignment: .leading, spacing: 14) {
             header
             HStack(spacing: 10) {
-                Picker("", selection: $category) {
+                Picker("功能分类", selection: $category) {
                     ForEach(ActionCatalog.Category.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden()
@@ -256,12 +262,12 @@ private struct KeyInspector: View {
     private var comboBuilder: some View {
         HStack(spacing: 10) {
             Text("自定义组合").font(.subheadline.weight(.medium))
-            Picker("", selection: $comboMod) {
+            Picker("修饰键", selection: $comboMod) {
                 ForEach(HIDKeys.modifiers.dropFirst(), id: \.code) { Text($0.name).tag($0.code) }
             }
             .labelsHidden().frame(width: 120)
             Text("+")
-            Picker("", selection: $comboKey) {
+            Picker("按键", selection: $comboKey) {
                 ForEach(HIDKeys.groups.flatMap(\.codes).filter { $0 < 0xE0 }, id: \.self) { Text(HIDKeys.name($0)).tag($0) }
             }
             .labelsHidden().frame(width: 130)

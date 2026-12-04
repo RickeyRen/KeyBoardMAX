@@ -24,7 +24,7 @@ struct LightingView: View {
 
                 // Y98 没有侧灯，只有 D98 才显示主灯效 / 侧灯切换
                 if store.colorway.hasSideLight {
-                    Picker("", selection: $target) {
+                    Picker("调节对象", selection: $target) {
                         ForEach(Target.allCases, id: \.self) { Text($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
