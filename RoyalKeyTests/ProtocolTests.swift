@@ -124,4 +124,32 @@ final class ProtocolTests: XCTestCase {
         XCTAssertNil(ModeSourceState.decode([0x80, 0, 0, 0, 4]))
         XCTAssertNil(ModeSourceState.decode([0x3A, 0, 7, 0, 4]))
     }
+
+    func testModeSourceScanCountAndDecode() {
+        let cmd = Proto.Cmd.modeSource.rawValue
+        // 原厂固件：字节 4 原样留着哨兵，什么都不支持
+        var stock = [UInt8](repeating: 0, count: 16); stock[0] = cmd; stock[4] = ModeSourceState.sentinel
+        XCTAssertNil(ModeSourceState.decode(stock))
+        XCTAssertNil(ModeSourceState.scanCount(stock))
+        // 增强固件：源 = 0，当前模式 = 4（老版有线），扫键计数 0x01020304，小端
+        var r = [UInt8](repeating: 0, count: 16); r[0] = cmd; r[2] = 0; r[4] = 4
+        r[8] = 0x04; r[9] = 0x03; r[10] = 0x02; r[11] = 0x01
+        XCTAssertEqual(ModeSourceState.scanCount(r), 0x0102_0304)
+        XCTAssertEqual(ModeSourceState.decode(r)?.current, 4)
+        // 计数位置还是哨兵：早期增强固件没有扫键计数
+        r[8...11] = [0xEE, 0xEE, 0xEE, 0xEE]
+        XCTAssertNil(ModeSourceState.scanCount(r))
+    }
+
+    func testCurrentModeNames() throws {
+        var r = [UInt8](repeating: 0, count: 16); r[0] = Proto.Cmd.modeSource.rawValue
+        r[4] = 6
+        let soc = try XCTUnwrap(ModeSourceState.decode(r))
+        XCTAssertEqual(soc.currentName(soc: true), "有线")
+        r[4] = 5
+        XCTAssertEqual(try XCTUnwrap(ModeSourceState.decode(r)).currentName(soc: true), "2.4G")
+        r[4] = 0
+        XCTAssertEqual(try XCTUnwrap(ModeSourceState.decode(r)).currentName(soc: false), "2.4G")
+        XCTAssertEqual(try XCTUnwrap(ModeSourceState.decode(r)).currentName(soc: true), "蓝牙 1")
+    }
 }

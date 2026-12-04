@@ -29,7 +29,10 @@ enum HIDError: LocalizedError {
 final class KeyboardDevice: @unchecked Sendable {
     let device: IOHIDDevice
     private let queue = DispatchQueue(label: "royalkey.hid")
-    private var closed = false
+    /// 拔线时主线程立刻置位（不排队等正在进行的写入），队列里的重试循环下一步就会停下
+    private let closedLock = NSLock()
+    private var _closed = false
+    private var closed: Bool { closedLock.withLock { _closed } }
     private let splitReply: Bool
     /// 等应答最多多少毫秒：有线几十毫秒，接收器要走一趟无线
     private var replyTimeout: Int { splitReply ? 400 : 200 }
@@ -41,11 +44,12 @@ final class KeyboardDevice: @unchecked Sendable {
 
     func open() -> IOReturn { IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
 
+    /// 不在主线程上等队列：队列里可能正在等键盘写完 Flash（最长几秒），拔线时窗口不能跟着卡住。
+    /// 先标记关闭让正在进行的操作尽快放弃，真正关设备排到队列里做
     func close() {
-        queue.sync {
-            closed = true
-            IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))
-        }
+        closedLock.withLock { _closed = true }
+        let device = device
+        queue.async { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
     }
 
     // MARK: 底层
@@ -108,6 +112,7 @@ final class KeyboardDevice: @unchecked Sendable {
             try sendRetrying(packet)
             sleepMs(8)
             for _ in 0..<(replyTimeout / 25) {
+                guard !closed else { throw HIDError.disconnected }
                 if let resp = try? getReport(), resp.first == cmd { return resp }
                 sleepMs(25)
             }
@@ -126,6 +131,7 @@ final class KeyboardDevice: @unchecked Sendable {
         var ok = 0
         var waited = minDelay
         while waited < timeout {
+            guard !closed else { throw HIDError.disconnected }
             if (try? setReport(probe)) != nil {
                 sleepMs(20)
                 var r = try? getReport()
