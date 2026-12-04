@@ -7,7 +7,9 @@ struct LightingView: View {
     @State private var target: Target = .main
     @State private var main = LightSetting()
     @State private var side = LightSetting()
-    @State private var pending: Task<Void, Never>?
+    /// 主灯、侧灯各一个：快速先改主灯再改侧灯时，后一个不能把前一个的写入取消掉
+    @State private var pendingMain: Task<Void, Never>?
+    @State private var pendingSide: Task<Void, Never>?
     @State private var loaded = false
 
     var body: some View {
@@ -45,8 +47,8 @@ struct LightingView: View {
             main = store.light; side = store.sideLight; loaded = true
         }
         .task { await store.refreshOptions() }
-        .onChange(of: store.light) { _, v in if pending == nil { main = v } }
-        .onChange(of: store.sideLight) { _, v in if pending == nil { side = v } }
+        .onChange(of: store.light) { _, v in if pendingMain == nil { main = v } }
+        .onChange(of: store.sideLight) { _, v in if pendingSide == nil { side = v } }
         .onChange(of: main) { _, v in schedule(v, side: false) }
         .onChange(of: side) { _, v in schedule(v, side: true) }
     }
@@ -89,13 +91,20 @@ struct LightingView: View {
     /// 停手 0.35 秒后再写入键盘，拖动时预览立刻变化、键盘不会被狂发命令
     private func schedule(_ v: LightSetting, side isSide: Bool) {
         guard loaded, v != (isSide ? store.sideLight : store.light) else { return }
-        pending?.cancel()
-        pending = Task {
+        (isSide ? pendingSide : pendingMain)?.cancel()
+        let task = Task {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
-            await store.applyLight(v, side: isSide)
-            pending = nil
+            let ok = await store.applyLight(v, side: isSide)
+            // 期间又有新的修改：交给新任务，不动它
+            guard !Task.isCancelled else { return }
+            if isSide { pendingSide = nil } else { pendingMain = nil }
+            // 没写进去：预览退回键盘上实际的灯效，不能显示一个键盘上没有的效果（错误提示在底部状态条）
+            if !ok {
+                if isSide { side = store.sideLight } else { main = store.light }
+            }
         }
+        if isSide { pendingSide = task } else { pendingMain = task }
     }
 }
 

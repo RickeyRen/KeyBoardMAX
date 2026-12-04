@@ -101,6 +101,7 @@ final class KeyboardStore {
             return
         }
         device = kd
+        connection += 1
         viaReceiver = isReceiver
         receiverWaiting = false
         battery = nil
@@ -115,14 +116,14 @@ final class KeyboardStore {
 
     @ObservationIgnored private var receiverTask: Task<Void, Never>?
 
-    /// 经接收器：键盘可能还没连上（关机 / 没拨到 2.4G），读不到就每 3 秒重试；连上以后每分钟刷新一次电量
+    /// 经接收器：键盘可能还没连上（关机 / 没拨到 2.4G），读不到就每 3 秒重试；连上以后每 30 秒刷新一次电量
     private func startReceiverLoop() {
         receiverTask?.cancel()
         receiverTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self, self.viaReceiver, self.device != nil else { return }
                 if self.status != .ready, !self.isFlashing {
-                    await self.reloadAll()
+                    await self.reloadAll(quiet: self.receiverWaiting)
                     if self.status != .ready {
                         self.receiverWaiting = true
                         self.status = .searching
@@ -133,14 +134,33 @@ final class KeyboardStore {
                 } else if !self.busy {
                     await self.refreshBattery()
                 }
-                try? await Task.sleep(for: .seconds(60))
+                try? await Task.sleep(for: .seconds(30))
             }
         }
     }
 
+    @ObservationIgnored private var batteryMisses = 0
+
+    /// 经接收器每分钟读一次电量，顺便看键盘还在不在：连着两次没回应（关机、休眠、拨到别的模式）就退回“等键盘连上”，
+    /// 不再显示已连接和一个过时的电量
     func refreshBattery() async {
-        guard viaReceiver, let r = try? await io({ try $0.query(Proto.query(.getBattery)) }) else { return }
-        battery = (Int(r[1]), Int(r[2]))
+        guard viaReceiver else { return }
+        let gen = connection
+        do {
+            let r = try await io { try $0.query(Proto.query(.getBattery)) }
+            guard gen == connection else { return }
+            battery = (Int(r[1]), Int(r[2]))
+            batteryMisses = 0
+        } catch {
+            guard gen == connection, !busy, !isFlashing else { return }
+            batteryMisses += 1
+            if batteryMisses >= 2 {
+                batteryMisses = 0
+                battery = nil
+                receiverWaiting = true
+                status = .searching
+            }
+        }
     }
 
     private func remove(_ dev: IOHIDDevice) {
@@ -152,6 +172,7 @@ final class KeyboardStore {
         log.notice("remove phase=\(String(describing: self.flashPhase), privacy: .public)")
         d.close()
         device = nil
+        connection += 1
         status = .searching
         firmware = nil
         deviceID = nil
@@ -200,8 +221,14 @@ final class KeyboardStore {
         }
     }
 
-    func reloadAll() async {
-        status = .loading
+    /// 每次插上 / 拔掉加一：读到一半键盘没了，旧的读取结果不能再改状态（拔线后应该显示“未连接”，不是“通信失败”）
+    @ObservationIgnored private var connection = 0
+
+    /// quiet：经接收器等键盘连上时的探测，不在“正在读取”和“等待连接”之间来回闪
+    func reloadAll(quiet: Bool = false) async {
+        guard device != nil else { return }
+        let gen = connection
+        if !quiet { status = .loading }
         do {
             let rev = try await io { try $0.query(Proto.query(.getRev)) }
             firmware = UInt16(rev[2]) << 8 | UInt16(rev[1])
@@ -216,6 +243,7 @@ final class KeyboardStore {
                 modeSource = nil
                 firmwarePatch = nil
                 if !viaReceiver, let r = try? await io({ try $0.query(ModeSourceState.query()) }) { firmwarePatch = ModeSourceState.patchVersion(r) }
+                guard gen == connection else { return }
                 status = .ready
                 return
             }
@@ -237,9 +265,11 @@ final class KeyboardStore {
                 let b = try await io { try $0.query(Proto.query(.getBattery)) }
                 battery = (Int(b[1]), Int(b[2]))
             }
+            guard gen == connection else { return }
             status = .ready
         } catch {
-            status = .failed(error.localizedDescription)
+            guard gen == connection, device != nil else { return }
+            if !quiet { status = .failed(error.localizedDescription) }
         }
     }
 
@@ -324,7 +354,8 @@ final class KeyboardStore {
         await refreshOptions()
     }
 
-    func applyLight(_ s: LightSetting, side: Bool) async {
+    @discardableResult
+    func applyLight(_ s: LightSetting, side: Bool) async -> Bool {
         await run(side ? "设置侧灯" : "设置灯效") {
             try await io { try $0.write(s.encode(side: side), postDelay: 300) }
             if side { sideLight = s } else { light = s }
