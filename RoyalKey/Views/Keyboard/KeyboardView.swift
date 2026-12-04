@@ -53,8 +53,18 @@ struct KeyboardView: View {
             })
         }
         .aspectRatio(Geometry.aspect(layout), contentMode: .fit)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("ROYALAXE Y98 键盘")
+        // 键是画在 Canvas 上的，读屏看不到；能点选键的时候（改键、按键测试）给每个键一个读屏按钮
+        .accessibilityElement(children: onTap == nil ? .ignore : .contain)
+        .accessibilityLabel("\(colorway.shortName) 键盘")
+        .accessibilityChildren {
+            if let onTap {
+                ForEach(Array(layout.keys.enumerated()), id: \.offset) { i, k in
+                    let d = decoration(i, k)
+                    Button(k.displayName) { onTap(i, k) }
+                        .accessibilityValue(d.sublabel ?? "")
+                }
+            }
+        }
     }
 
     // MARK: 几何

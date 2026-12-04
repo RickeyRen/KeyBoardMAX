@@ -388,16 +388,17 @@ struct FirmwareView: View {
         }
     }
 
+    /// 不写“几/几”：救砖不走备份和恢复，社区测试的几个阶段步骤也不一样，固定编号会对不上、看着像卡住
     private var phaseText: String {
         switch store.flashPhase {
         case .preparing: "准备固件：取原厂底包、打补丁、核对…"
-        case .backingUp: "1/5 备份当前配置…"
-        case .enteringBoot: "2/5 让键盘进入刷机模式…"
-        case .waitingBoot: "2/5 等待刷机设备出现…"
-        case .writing: "3/5 写入固件…"
-        case .finishing: "3/5 校验…"
-        case .rebooting: "4/5 键盘重启中，等它回来…"
-        case .restoring: "5/5 恢复原来的配置…"
+        case .backingUp: "备份当前配置…"
+        case .enteringBoot: "让键盘进入刷机模式…"
+        case .waitingBoot: "等待刷机设备出现…"
+        case .writing: "写入固件…"
+        case .finishing: "校验写入的固件…"
+        case .rebooting: "键盘重启中，等它回来…"
+        case .restoring: "恢复原来的配置…"
         default: ""
         }
     }
