@@ -1019,6 +1019,7 @@ struct KeyboardDisplay: View {
                     ForEach(KeyboardColorway.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.inline)
+                .disabled(store.busy || store.isFlashing)   // 选配色会往键盘写身份标记，不能和别的写入叠在一起
                 Divider()
                 if style == .hero {
                     Toggle("3D 模型", isOn: $use3D)

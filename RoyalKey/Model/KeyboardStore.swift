@@ -54,7 +54,9 @@ final class KeyboardStore {
     /// 当前配置档的键位表（512 字节）
     var matrix: [UInt8] = []
 
-    private(set) var busy = false
+    /// 正在进行的写入数。用计数不用 Bool：两个写入重叠时，先结束的那个不能把“忙”提前清掉
+    private var busyCount = 0
+    var busy: Bool { busyCount > 0 }
     var lastError: String?
     var toast: String?
 
@@ -111,7 +113,7 @@ final class KeyboardStore {
         usbSpeed = IORegistryEntrySearchCFProperty(IOHIDDeviceGetService(dev), kIOServicePlane, "USBSpeed" as CFString, kCFAllocatorDefault,
                                                    IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) as? Int
         debugDump("attach maxFeature=\(IOHIDDeviceGetProperty(dev, kIOHIDMaxFeatureReportSizeKey as CFString) as? Int ?? -1) maxOut=\(IOHIDDeviceGetProperty(dev, kIOHIDMaxOutputReportSizeKey as CFString) as? Int ?? -1) page=\(IOHIDDeviceGetProperty(dev, kIOHIDPrimaryUsagePageKey as CFString) as? Int ?? -1) usage=\(IOHIDDeviceGetProperty(dev, kIOHIDPrimaryUsageKey as CFString) as? Int ?? -1)")
-        if isReceiver { startReceiverLoop() } else { Task { await reloadAll() } }
+        if isReceiver { startReceiverLoop() } else { Task { await initialLoad() } }
     }
 
     @ObservationIgnored private var receiverTask: Task<Void, Never>?
@@ -197,8 +199,8 @@ final class KeyboardStore {
     /// 执行一个写入操作：忙碌状态、成功提示、错误提示都在这里统一处理。
     @discardableResult
     private func run(_ what: String, success: String? = "已保存到键盘", _ body: () async throws -> Void) async -> Bool {
-        busy = true
-        defer { busy = false }
+        busyCount += 1
+        defer { busyCount -= 1 }
         do {
             try await body()
             lastError = nil
@@ -501,8 +503,10 @@ final class KeyboardStore {
     }
 
     /// 把身份写进键盘的三个配置档
+    private var socColorwayKey: String { "colorway-soc-\(deviceID ?? 0)" }
+
     func identify(as c: KeyboardColorway) async {
-        guard isConnected else { return }
+        guard isConnected, !isForeign, !busy, !isFlashing else { return }
         if !keymapAvailable {
             UserDefaults.standard.set(c.rawValue, forKey: receiverKey)
             receiverTagVersion += 1
@@ -541,11 +545,21 @@ final class KeyboardStore {
     var colorway: KeyboardColorway {
         get {
             if let t = pendingTag ?? boardTag { return t }
-            if isSoC { return .y98Yellow }
+            // SoC 版不往键位表写身份（见 identify），选的配色只记在本机。909 是 Y98，2487 是 D98
+            if isSoC {
+                _ = receiverTagVersion
+                if let raw = UserDefaults.standard.string(forKey: socColorwayKey), let c = KeyboardColorway(rawValue: raw) { return c }
+                return deviceID == 2487 ? .d98Black : .y98Yellow
+            }
             if let raw = UserDefaults.standard.string(forKey: "colorway-y98"), let c = KeyboardColorway(rawValue: raw) { return c }
             return .y98Pink
         }
         set {
+            if isSoC {
+                UserDefaults.standard.set(newValue.rawValue, forKey: socColorwayKey)
+                receiverTagVersion += 1   // 让界面重新取 colorway
+                return
+            }
             // 在菜单里选配色 = 告诉驱动这是哪一把，写进键盘
             UserDefaults.standard.set(newValue.rawValue, forKey: "colorway-y98")
             Task { await identify(as: newValue) }
@@ -981,13 +995,32 @@ final class KeyboardStore {
         }
     }
 
+    /// 等键盘到某个状态。等的时候如果读取失败了（刚刷完机、刚重连的键盘还在整理配置，会丢命令），
+    /// 每 3 秒重新读一次，不能干等到超时就当刷机失败
     private func waitUntil(seconds: Double, _ cond: () -> Bool) async -> Bool {
         let end = Date.now.addingTimeInterval(seconds)
+        var lastRetry = Date.now
         while Date.now < end {
             if cond() { return true }
+            if case .failed = status, device != nil, Date.now.timeIntervalSince(lastRetry) >= 3 {
+                lastRetry = .now
+                await reloadAll()
+                continue
+            }
             try? await Task.sleep(for: .milliseconds(500))
         }
         return cond()
+    }
+
+    /// 有线插上后第一次读取：失败了隔一会儿再试两次（键盘刚上电、刚切模式时偶尔不回第一条命令）
+    private func initialLoad() async {
+        let gen = connection
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(1.5)) }
+            guard gen == connection else { return }
+            await reloadAll()
+            guard case .failed = status else { return }
+        }
     }
 
     private func saveFlashBackup(_ b: KeyboardBackup) throws -> URL {
