@@ -326,11 +326,11 @@ private struct MainToolbar: ToolbarContent {
             } label: {
                 Label("备份", systemImage: "externaldrive")
             }
-            .disabled(!store.isConnected || store.busy)
+            .disabled(!store.canConfigure)
             .help("备份或恢复键盘配置")
 
             Button { Task { await store.reloadAll() } } label: { Label("重新读取", systemImage: "arrow.clockwise") }
-                .disabled(store.busy || store.status == .searching)
+                .disabled(store.busy || store.isFlashing || store.status == .searching)
                 .help("从键盘重新读取所有设置（⌘R）")
         }
     }
@@ -463,19 +463,20 @@ struct AppCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("备份配置…") { Task { if let b = await store.makeBackup() { router.exporting = BackupDocument(backup: b) } } }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
-                .disabled(!store.isConnected)
+                .disabled(!store.canConfigure)
             Button("从备份恢复…") { router.importing = true }
                 .keyboardShortcut("o")
-                .disabled(!store.isConnected)
+                .disabled(!store.canConfigure)
         }
         CommandMenu("键盘") {
             Button("重新读取") { Task { await store.reloadAll() } }
                 .keyboardShortcut("r")
+                .disabled(store.busy || store.isFlashing || store.status == .searching)
             Divider()
             ForEach(0..<KeyboardStore.profileCount, id: \.self) { p in
                 Button("切换到\(store.profileName(p))") { Task { await store.switchProfile(p) } }
                     .keyboardShortcut(KeyEquivalent(Character("\(p + 1)")), modifiers: [.command, .option])
-                    .disabled(!store.isConnected)
+                    .disabled(!store.canConfigure || store.profile == UInt8(p))
             }
         }
         CommandGroup(after: .sidebar) {

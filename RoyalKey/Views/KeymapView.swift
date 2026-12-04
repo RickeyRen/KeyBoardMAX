@@ -12,7 +12,7 @@ struct KeymapView: View {
         VStack(spacing: 18) {
             PreviewStage {
                 KeyboardDisplay(layout: store.layout, style: .flat, decoration: decoration) { i, k in
-                    guard store.keymapAvailable, store.layout.slot(for: k) != nil else { return }
+                    guard store.keymapAvailable, !store.keymapMissing, store.layout.slot(for: k) != nil else { return }
                     selectedIndex = selectedIndex == i ? nil : i
                 }
             }
@@ -23,6 +23,15 @@ struct KeymapView: View {
                         Label("2.4G 下不能改键", systemImage: "cable.connector.horizontal")
                     } description: {
                         Text("键盘经 2.4G 接收器每次只回 20 字节，原厂固件读不全键位表。到“固件”页刷增强固件 4.10.12 后 2.4G 下也能改键；或者插上 USB 线、拨到有线再来改。")
+                    }
+                } else if store.keymapMissing {
+                    ContentUnavailableView {
+                        Label("键位表没读到", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text("读取\(store.profileName(store.profile))的键位时和键盘的通信断了。为了不把别的配置档的键位写进来，先重新读取再改键。")
+                    } actions: {
+                        Button("重新读取") { Task { await store.reloadAll() } }
+                            .disabled(store.busy)
                     }
                 } else if let key = selectedKey, let slot = selectedSlot {
                     KeyInspector(key: key, slot: slot) { selectedIndex = nil }

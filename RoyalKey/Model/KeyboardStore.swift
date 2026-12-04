@@ -61,7 +61,7 @@ final class KeyboardStore {
     /// 老版和 SoC 版主板的键位表槽位排法不一样（见 KeyboardLayout.y98SoC）
     var layout: KeyboardLayout { isSoC ? .y98SoC : .y98 }
     static func layout(deviceID: Int?) -> KeyboardLayout { deviceID == 909 || deviceID == 2487 ? .y98SoC : .y98 }
-    static let profileCount: UInt8 = 3
+    nonisolated static let profileCount: UInt8 = 3
     /// 634 = Y98 老版（yc400）；2486 = D98 老版（原厂驱动里接收器那条配置用的编号）；909 = Y98 SoC 版、2487 = D98 SoC 版（yc500，同一块板子）
     static let knownDeviceIDs: Set<Int> = [634, 2486, 909, 2487]
     /// SoC 版的连接模式编号不同（0–4 蓝牙、5 2.4G、6 有线）
@@ -246,6 +246,8 @@ final class KeyboardStore {
     /// 和配置档相关的设置：回报率、选项、灯效、键位
     private func loadProfileData() async throws {
         let p = profile
+        // 先清掉上一个配置档的键位：中途读失败时不能留着旧配置档的键位冒充这个配置档（下一次改键会把它整张写进来）
+        matrix = []
         let rr = try await io { try $0.query(Proto.query(.getReportRate, [p])) }
         reportRate = Proto.reportRates.first { $0.code == rr[2] }?.hz ?? 1000
         let op = try await io { try $0.query(Proto.query(.getKBOption, [p])) }
@@ -268,7 +270,7 @@ final class KeyboardStore {
     // MARK: 写入
 
     func switchProfile(_ p: UInt8) async {
-        guard p != profile else { return }
+        guard p != profile, canConfigure else { return }
         let tag = boardTag
         await run("切换配置档", success: "已切换到\(profileName(p))") {
             let pkt = Proto.packet([Proto.Cmd.setProfile.rawValue, p], checksum: .bit7)
@@ -538,7 +540,15 @@ final class KeyboardStore {
 
     var isConnected: Bool { status == .ready }
 
+    /// 现在能不能读写这把键盘的配置：连着自家键盘、没有别的写入或刷机在进行。
+    /// 别家键盘（社区测试）的配置格式不一样，备份、恢复、切换配置档都不能碰
+    var canConfigure: Bool { isConnected && !isForeign && !busy && !isFlashing }
+
+    /// 键位表应该有却没读到（读到一半失败）：改键页提示重新读取，不能拿空表去改
+    var keymapMissing: Bool { isConnected && keymapAvailable && matrix.count < 504 }
+
     func makeBackup() async -> KeyboardBackup? {
+        guard canConfigure || isFlashing else { return nil }   // 刷机流程自己会先备份
         var result: KeyboardBackup?
         await run("备份配置", success: nil) {
             var profiles: [KeyboardBackup.Profile] = []
@@ -577,6 +587,11 @@ final class KeyboardStore {
     }
 
     func restore(_ b: KeyboardBackup, activate target: UInt8? = nil) async {
+        guard !isForeign else { return }
+        do { try b.validate() } catch {
+            lastError = "恢复配置失败：\(error.localizedDescription)"
+            return
+        }
         let current = target ?? profile
         // 备份来自另一种主板（老版 ↔ SoC 版）时，键位表按键名换到这把的槽位排法
         let source = Self.layout(deviceID: b.deviceID), here = layout
@@ -596,7 +611,6 @@ final class KeyboardStore {
                         try await io { try $0.writeMatrix(profile: p, matrix: m) }
                     }
                 }
-                renameProfile(p, to: prof.name == "配置档 \(p + 1)" ? "" : prof.name)
             }
             try await restoreStep("debounce/sleep") {
                 try await io { try $0.write(Proto.packet([Proto.Cmd.setDebounce.rawValue, 0, max(b.debounce, 1)], checksum: .bit7)) }
@@ -627,6 +641,8 @@ final class KeyboardStore {
                 }
             }
             profile = current
+            // 配置档名字只记在本机：键盘那边都写好了再改，恢复到一半失败时侧栏不会显示成已经恢复的样子
+            for prof in b.profiles { renameProfile(UInt8(prof.index), to: prof.name == "配置档 \(prof.index + 1)" ? "" : prof.name) }
             // 灯效跟着激活的配置档存（2026-12-02 黑色 D98：在别的配置档激活时写，刷机后配置档 1 留下了默认的波浪），
             // 备份里是备份时激活档的灯效，切回那个配置档以后再写；写完读回核对，不对就重写
             try await restoreStep("light") {
