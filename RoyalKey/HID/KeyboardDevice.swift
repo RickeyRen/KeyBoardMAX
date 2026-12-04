@@ -59,13 +59,18 @@ final class KeyboardDevice: @unchecked Sendable {
     /// 校验和是前 7 字节之和的补数，命令码加 0x80，校验字节就减 0x80。读回的应答再把最高位去掉，上层不用管。
     private static let aliased: Set<UInt8> = [0x3A, 0x3B, 0x3C]
 
-    private func setReport(_ packet0: [UInt8]) throws {
-        guard !closed else { throw HIDError.disconnected }
+    static func receiverAlias(_ packet0: [UInt8]) -> [UInt8] {
         var packet = packet0
-        if splitReply, packet.count > 7, Self.aliased.contains(packet[0]) {
+        if packet.count > 7, aliased.contains(packet[0]) {
             packet[0] |= 0x80
             packet[7] = packet[7] &- 0x80
         }
+        return packet
+    }
+
+    private func setReport(_ packet0: [UInt8]) throws {
+        guard !closed else { throw HIDError.disconnected }
+        let packet = splitReply ? Self.receiverAlias(packet0) : packet0
         let r = packet.withUnsafeBufferPointer {
             IOHIDDeviceSetReport(device, kIOHIDReportTypeFeature, 0, $0.baseAddress!, $0.count)
         }
@@ -244,7 +249,19 @@ final class KeyboardDevice: @unchecked Sendable {
     /// 每个配置档最后一次读到 / 写进的键位表：写的时候只发变了的段
     private var matrixCache: [UInt8: [UInt8]] = [:]
     private static let chunkRead: UInt8 = 0x3B, chunkWrite: UInt8 = 0x3C
-    private static let readBytes = 16, putBytes = 12, matrixBytes = 512
+    static let readBytes = 16, putBytes = 12, matrixBytes = 512
+
+    /// 要改写的段（每段 putBytes 字节）的起始字节偏移：只发和键盘里不一样的段
+    static func changedChunkStarts(old: [UInt8], new: [UInt8]) -> [Int] {
+        stride(from: 0, to: matrixBytes, by: putBytes).filter { o in
+            new[o ..< min(o + putBytes, matrixBytes)] != old[o ..< min(o + putBytes, matrixBytes)]
+        }
+    }
+
+    /// 读回核对这些段要读哪些槽位（0x3B 一次读 16 字节 = 4 个槽位；一段 12 字节可能跨两次读）
+    static func readSlots(covering starts: [Int]) -> [Int] {
+        Set(starts.flatMap { o in [o / readBytes * 4, (min(o + putBytes, matrixBytes) - 1) / readBytes * 4] }).sorted()
+    }
 
     /// 发一条分段命令，等到命令码和 [1][2] 都对得上的应答（经无线可能读到上一条的应答）
     private func chunkQueryLocked(_ body: [UInt8]) throws -> [UInt8] {
@@ -294,14 +311,8 @@ final class KeyboardDevice: @unchecked Sendable {
         var old = try matrixCache[profile] ?? readMatrixChunkedLocked(profile: profile)
         // 原厂整页写只写前 504 字节，最后两个槽位保持键盘里原来的值
         new.replaceSubrange(504 ..< Self.matrixBytes, with: old[504 ..< Self.matrixBytes])
-        func changedStarts() -> [Int] {
-            stride(from: 0, to: Self.matrixBytes, by: Self.putBytes).filter { o in
-                new[o ..< min(o + Self.putBytes, Self.matrixBytes)] != old[o ..< min(o + Self.putBytes, Self.matrixBytes)]
-            }
-        }
-        func readSlots(_ starts: [Int]) -> [Int] {
-            Set(starts.flatMap { o in [o / 16 * 4, (min(o + Self.putBytes, Self.matrixBytes) - 1) / 16 * 4] }).sorted()
-        }
+        func changedStarts() -> [Int] { Self.changedChunkStarts(old: old, new: new) }
+        func readSlots(_ starts: [Int]) -> [Int] { Self.readSlots(covering: starts) }
         var starts = changedStarts()
         guard !starts.isEmpty else { return }
         // 保险：要改的段先现读一遍：用户没动的字节以键盘里的实际内容为准，免得把读错的字节一起写进去。
