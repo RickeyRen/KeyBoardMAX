@@ -93,7 +93,7 @@ struct SettingsView: View {
             } header: {
                 SettingsHeader("关于", icon: "info", tint: .gray)
             } footer: {
-                Text("KeyBoardMAX 是 ROYALAXE（御斧）Y98 的第三方 Mac 驱动，协议来自原厂驱动解包并经过真机验证。")
+                Text("KeyBoardMAX 是 ROYALAXE（御斧）Y98 / D98 的第三方 Mac 驱动，协议来自原厂驱动解包并经过真机验证。")
             }
         }
         .formStyle(.grouped)

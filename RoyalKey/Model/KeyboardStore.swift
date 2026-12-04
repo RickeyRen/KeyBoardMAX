@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import IOKit.hid
 import Observation
 import os
@@ -99,9 +99,11 @@ final class KeyboardStore {
         let kd = KeyboardDevice(device: dev, splitReply: isReceiver && (IOHIDDeviceGetProperty(dev, kIOHIDProductIDKey as CFString) as? Int) == 0x2420)
         let r = kd.open()
         guard r == kIOReturnSuccess else {
-            status = .failed(String(format: "无法打开键盘（0x%08X）。如果是权限问题，请在“系统设置 → 隐私与安全性 → 输入监控”里允许本应用。", r))
+            openFailed = true
+            status = .failed(String(format: "IOHIDDeviceOpen 0x%08X", r))
             return
         }
+        openFailed = false
         device = kd
         connection += 1
         viaReceiver = isReceiver
@@ -117,6 +119,21 @@ final class KeyboardStore {
     }
 
     @ObservationIgnored private var receiverTask: Task<Void, Never>?
+
+    /// 找到了键盘但打不开它的配置接口（被原厂驱动或别的程序独占、权限）：这时“重试”要重新打开设备，不是重读设置
+    private(set) var openFailed = false
+
+    /// 失败页的“重试”：设备都没打开就重新找一遍、重新打开；打开了就重读设置
+    func retryConnect() async {
+        guard device == nil else { await reloadAll(); return }
+        let devs = monitor.currentDevices()
+        guard let dev = devs.first(where: { !HIDMonitor.isReceiver($0) }) ?? devs.first else {
+            openFailed = false
+            status = .searching
+            return
+        }
+        attach(dev)
+    }
 
     /// 经接收器：键盘可能还没连上（关机 / 没拨到 2.4G），读不到就每 3 秒重试；连上以后每 30 秒刷新一次电量
     private func startReceiverLoop() {
@@ -828,7 +845,7 @@ final class KeyboardStore {
                 })
             }.value
         } catch {
-            flashPhase = .failed("刷机没完成：\(error.localizedDescription)\n键盘可能停在刷机模式。拔掉线等 3 秒、按住 Esc 再插上，然后在这一页点“救砖”。")
+            flashPhase = .failed("刷机没完成：\(error.localizedDescription)\n键盘多半停在刷机模式，几秒内这一页会出现“救砖”按钮。没出现的话：关掉键盘电源开关、拔线等 3 秒，按住 Esc 插上线。")
             return
         }
 
@@ -1023,9 +1040,20 @@ final class KeyboardStore {
         }
     }
 
-    private func saveFlashBackup(_ b: KeyboardBackup) throws -> URL {
-        let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    /// 刷机前自动备份放在这里（~/Library 在文件选择框里默认是隐藏的，所以要有个按钮直接打开）
+    static var flashBackupDirectory: URL? {
+        try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent("RoyalKey/刷机前备份", isDirectory: true)
+    }
+
+    static func revealFlashBackups() {
+        guard let dir = flashBackupDirectory else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(dir)
+    }
+
+    private func saveFlashBackup(_ b: KeyboardBackup) throws -> URL {
+        guard let dir = Self.flashBackupDirectory else { throw CocoaError(.fileNoSuchFile) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd HH.mm.ss"

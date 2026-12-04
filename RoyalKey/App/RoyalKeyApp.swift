@@ -150,7 +150,7 @@ struct ContentView: View {
         }
         .fileExporter(isPresented: Binding(get: { router.exporting != nil }, set: { if !$0 { router.exporting = nil } }),
                       document: router.exporting, contentType: .json,
-                      defaultFilename: "御斧Y98配置-\(Date.now.formatted(.iso8601.year().month().day()))") { result in
+                      defaultFilename: "\(store.colorway.shortName.replacingOccurrences(of: " ", with: ""))配置-\(Date.now.formatted(.iso8601.year().month().day()))") { result in
             if case .success = result { store.showToast("配置已备份") }
             router.exporting = nil
         }
@@ -241,7 +241,7 @@ private struct DeviceCard: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 // 认出是哪一把就显示它的型号和颜色；还没认出（旧款主板没标记过）显示通用名
-                Text(store.isConnected && (store.boardTag != nil || store.isSoC) ? store.colorway.shortName : "ROYALAXE Y98")
+                Text(store.isConnected && (store.boardTag != nil || store.isSoC) ? store.colorway.shortName : "Y98 / D98")
                     .font(.headline)
                 HStack(spacing: 5) {
                     Circle().fill(statusColor).frame(width: 7, height: 7)
@@ -385,8 +385,27 @@ private struct StatusOverlay: View {
 
 private struct SearchingView: View {
     @Environment(KeyboardStore.self) private var store
+    @Environment(Router.self) private var router
     @State private var pulse = false
+    /// 停在刷机模式的键盘（上次刷机没完成、或者按住 Esc 插上了线）：只有固件页 / 社区测试页能救，这里要指过去
+    @State private var bootDevice: FirmwareFlasher.BootDevice?
+
     var body: some View {
+        Group {
+            if let boot = bootDevice { bootMode(boot) } else { searching }
+        }
+        .task {
+            let own = ImprovedFirmware.all.map(\.bootPID)
+            let community = ExperimentalCatalog.bundled.models.map(\.bootPID)
+            while !Task.isCancelled {
+                let found = FirmwareFlasher.bootDeviceList(pids: Array(Set(own + community))).first
+                if found != bootDevice { bootDevice = found }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private var searching: some View {
         VStack(spacing: 18) {
             ZStack {
                 Circle().stroke(Color.accentColor.opacity(0.25), lineWidth: 2)
@@ -395,13 +414,33 @@ private struct SearchingView: View {
                     .font(.system(size: 44, weight: .light)).foregroundStyle(.secondary)
             }
             .frame(height: 140)
-            Text("连接你的 ROYALAXE Y98").font(.title2.weight(.semibold))
-            Text(store.receiverWaiting
-                 ? "2.4G 接收器已经插上，但键盘还没连上它。\n把键盘拨到 2.4G 并按任意键唤醒；如果还是不行，用 USB 线连接并拨到有线。"
-                 : "用 USB 线把键盘接到这台 Mac 并拨到有线，\n或者插上键盘自带的 2.4G 接收器、把键盘拨到 2.4G。蓝牙模式下不能修改设置。")
-                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Text("连接你的 ROYALAXE Y98 / D98").font(.title2.weight(.semibold))
+            if store.receiverWaiting {
+                Text("2.4G 接收器已经插上，但键盘还没连上它。\n把键盘拨到 2.4G 并按任意键唤醒；还是不行就用 USB 线连接、拨到有线。")
+                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("有线：用 USB 线连到这台 Mac，三模开关拨到有线", systemImage: "cable.connector.horizontal")
+                    Label("2.4G：插上键盘自带的接收器，开关拨到 2.4G", systemImage: "dot.radiowaves.left.and.right")
+                    Label("键盘能打字、这里却显示未连接：多半在蓝牙模式。蓝牙下改不了设置，换成有线或 2.4G", systemImage: "info.circle")
+                }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 460, alignment: .leading)
+            }
         }
         .onAppear { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true } }
+    }
+
+    private func bootMode(_ boot: FirmwareFlasher.BootDevice) -> some View {
+        let community = ImprovedFirmware.forBootPID(boot.productID) == nil
+        return ContentUnavailableView {
+            Label("键盘停在刷机模式", systemImage: "wrench.and.screwdriver")
+        } description: {
+            Text("这时键盘不能打字，也读不了设置。多半是上次刷机没完成，到“\(community ? "社区测试" : "固件")”页可以把固件重新刷进去。如果只是插线时不小心按住了 Esc，拔掉线再正常插上就好。")
+        } actions: {
+            Button(community ? "去社区测试页" : "去固件页救砖") { router.page = community ? .communityTest : .firmware }
+                .buttonStyle(.borderedProminent)
+        }
     }
 }
 
@@ -442,13 +481,27 @@ private struct ForeignKeyboardView: View {
 private struct FailedView: View {
     let message: String
     @Environment(KeyboardStore.self) private var store
+    @State private var showDetail = false
+
     var body: some View {
         ContentUnavailableView {
-            Label("和键盘通信失败", systemImage: "exclamationmark.triangle")
+            Label(store.openFailed ? "驱动打不开这把键盘" : "键盘没有回应", systemImage: "exclamationmark.triangle")
         } description: {
-            Text(message + "\n\n如果多次重试仍失败：关掉键盘前面的电源开关，再拔掉 USB 线等 3 秒后插回（插着线时键盘由 USB 供电，只关电源开关不会断电；只拔线时又有电池供电）。右上角的三模开关保持在有线。")
+            VStack(spacing: 10) {
+                if store.openFailed {
+                    Text("多半是原厂驱动（ROYALAXE Driver）或另一个 KeyBoardMAX 正开着、占住了键盘。把它们退出，再点“重新连接”。")
+                } else {
+                    Text("键盘连上了，但读设置时没有回应。点“重新连接”再试一次。\n还不行：关掉键盘前面的电源开关，拔掉 USB 线等 3 秒再插回（插着线时只关开关不会断电，只拔线时电池还在供电），三模开关保持在有线。")
+                }
+                DisclosureGroup("详细信息", isExpanded: $showDetail) {
+                    Text(message).font(.caption.monospaced()).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.caption)
+                .frame(width: 300)
+            }
         } actions: {
-            Button("重试") { Task { await store.reloadAll() } }.buttonStyle(.borderedProminent)
+            Button("重新连接") { Task { await store.retryConnect() } }.buttonStyle(.borderedProminent)
         }
     }
 }

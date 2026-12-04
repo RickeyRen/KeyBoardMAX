@@ -244,7 +244,7 @@ struct FirmwareView: View {
                     Text("没有连接键盘").font(.title3.weight(.semibold))
                     Text("用 USB 线连上键盘后，这里会显示增强固件能带来的提升，并可以一键刷入。")
                         .foregroundStyle(.secondary)
-                    Text("键盘刷坏了、插上没反应：拔掉线等 3 秒，按住 Esc 再插上，键盘进入刷机模式后这里会出现“救砖”。")
+                    Text("键盘刷坏了、插上没反应：先关掉键盘的电源开关，拔掉 USB 线等 3 秒；按住 Esc 不放插上线，2 秒后松开。进入刷机模式后这里会出现“救砖”。（只有刷过增强固件的键盘有这个入口，原厂固件没有。）")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
@@ -288,8 +288,10 @@ struct FirmwareView: View {
                                isOn: $rescueConfirmed)
                             .toggleStyle(.checkbox)
                     }
-                    Text("键盘现在没有正常的配置接口，没法备份，刷完后设置是默认值；之前从这一页刷过机的话，可以在设置页导入“刷机前备份”文件夹里的备份。")
+                    Text("键盘现在没有正常的配置接口，没法备份，刷完后设置是默认值。之前在这一页刷过机的话，刷完后点工具栏「备份 → 从备份恢复…」（⌘O），选刷机前自动存的备份。")
                         .font(.callout).foregroundStyle(.secondary)
+                    Button("在访达中显示刷机前备份") { KeyboardStore.revealFlashBackups() }
+                        .buttonStyle(.link).font(.callout)
                 }
                 Spacer()
                 Button("救砖：刷入 \(fw.versionString(release.version))") { confirm = (fw, release, true) }
