@@ -31,6 +31,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 同一个 Bundle ID 只留一个实例：两个实例会抢同一把键盘的 HID 接口（改名前装的“御斧键盘.app”和现在的
     /// KeyBoardMAX.app 也是同一个 Bundle ID）。已经有一个在跑就把它叫到前面，自己退出
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // 截图测试：--render-guide 输出.png [步骤] [light|dark]，离屏画引导窗口后退出（不开主窗口、不碰键盘）
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--render-guide"), i + 1 < args.count {
+            MainActor.assumeIsolated {
+                PermissionGuide.renderPNG(to: args[i + 1], which: i + 2 < args.count ? args[i + 2] : "welcome",
+                                          appearance: i + 3 < args.count ? args[i + 3] : nil)
+            }
+            exit(0)
+        }
         let me = ProcessInfo.processInfo.processIdentifier
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,   // 跑单元测试时的宿主
               let id = Bundle.main.bundleIdentifier,
@@ -154,7 +163,9 @@ struct ContentView: View {
             if case .success = result { store.showToast("配置已备份") }
             router.exporting = nil
         }
-        .sheet(isPresented: $im.showGuide) { PermissionGuideView() }
+        .onChange(of: im.requestedPage) { _, p in
+            if let p { router.page = p; im.requestedPage = nil }
+        }
         .fileImporter(isPresented: $router.importing, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()

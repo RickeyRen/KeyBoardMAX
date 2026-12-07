@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// 驱动的主要功能（灯光、改键、设置、刷机）走配置接口，不需要这个权限；只有直接读键盘按键信号的地方要：
 /// 按键测试（Fn、F11 这类被系统占用的键）、性能页的回报率实测和抖动检测。所以启动时不弹授权框，
-/// 各个入口都打开同一个引导窗口（PermissionGuideView）。
+/// 各个入口都打开同一个引导窗口（PermissionGuide，PermissionGuideView.swift）。
 ///
 /// 三种情况要分清：
 /// - 没授权：IOHIDCheckAccess 不是 granted；
@@ -26,8 +26,8 @@ final class InputMonitoring {
     var usable: Bool { access == .granted && !blocked }
     var granted: Bool { access == .granted }
 
-    /// 引导窗口是否打开（概览、按键测试、性能、设置的按钮都只改这个）
-    var showGuide = false
+    /// 引导完成页点了“去按键测试”：主窗口切过去（引导是单独的窗口，拿不到 Router）
+    var requestedPage: Page?
     /// 为了让权限生效刚重开过驱动：启动后打开引导窗口报告结果
     private(set) var relaunchedForPermission = false
 
@@ -39,8 +39,10 @@ final class InputMonitoring {
         relaunchedForPermission = UserDefaults.standard.bool(forKey: Self.relaunchKey)
         UserDefaults.standard.removeObject(forKey: Self.relaunchKey)
         refresh()
-        // 调试：-debugPermissionGuide YES 启动就打开引导窗口（截图核对用，不用连键盘）
-        if relaunchedForPermission || UserDefaults.standard.bool(forKey: "debugPermissionGuide") { showGuide = true }
+        // 为了权限重开过（或调试 -debugPermissionGuide YES）：启动后打开引导报告结果
+        if relaunchedForPermission || UserDefaults.standard.bool(forKey: "debugPermissionGuide") {
+            DispatchQueue.main.async { PermissionGuide.shared.show() }
+        }
         observer = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
                                                           object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { InputMonitoring.shared.refresh() }
@@ -179,9 +181,9 @@ struct InputMonitoringButton: View {
 
     var body: some View {
         if prominent {
-            Button(title) { InputMonitoring.shared.showGuide = true }.buttonStyle(.borderedProminent)
+            Button(title) { PermissionGuide.shared.show() }.buttonStyle(.borderedProminent)
         } else {
-            Button(title) { InputMonitoring.shared.showGuide = true }
+            Button(title) { PermissionGuide.shared.show() }
         }
     }
 }
