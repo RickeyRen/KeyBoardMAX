@@ -247,6 +247,7 @@ final class KeyboardStore {
     func reloadAll(quiet: Bool = false) async {
         guard device != nil else { return }
         let gen = connection
+        let started = Date()
         if !quiet { status = .loading }
         do {
             let rev = try await io { try $0.query(Proto.query(.getRev)) }
@@ -286,6 +287,7 @@ final class KeyboardStore {
             }
             guard gen == connection else { return }
             status = .ready
+            log.notice("ready in \(Int(Date().timeIntervalSince(started) * 1000), privacy: .public) ms")
         } catch {
             guard gen == connection, device != nil else { return }
             if !quiet { status = .failed(error.localizedDescription) }
